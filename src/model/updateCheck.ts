@@ -20,10 +20,11 @@ import i18n from "@/i18n";
 import { useMachineStore } from "@/stores/machine";
 import { LogLevel, useUiStore } from "@/stores/ui";
 
-import { LS_UPDATE_DISMISSED, LS_UPDATE_ENABLED, LS_UPDATE_LAST, PLUGIN_MANIFEST_ID } from "./constants";
+import { LS_UPDATE_DISMISSED, LS_UPDATE_ENABLED, LS_UPDATE_LAST, LS_UPDATE_RESULT, PLUGIN_MANIFEST_ID } from "./constants";
 
 const OWNER = "jaysuk";
 const REPO  = "bd_pressure_dwc_plugin";
+const UNKNOWN_VERSION = "0.0.0";
 const CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
 
 export const updateState      = ref<UpdateResult | null>(null);
@@ -44,7 +45,15 @@ function safeSet(key: string, value: string): void {
 
 function currentVersion(): string {
 	const plugins = (useMachineStore().model as { plugins?: Map<string, { version?: string }> }).plugins;
-	return plugins?.get(PLUGIN_MANIFEST_ID)?.version ?? "0.0.0";
+	return plugins?.get(PLUGIN_MANIFEST_ID)?.version ?? UNKNOWN_VERSION;
+}
+
+/** The last check's result, if it was made by the version that is installed now. */
+function cachedResult(): UpdateResult | null {
+	try {
+		const cached = JSON.parse(safeGet(LS_UPDATE_RESULT) ?? "null") as UpdateResult | null;
+		return cached?.currentVersion === currentVersion() ? cached : null;
+	} catch { return null; }
 }
 
 export function updateChecksEnabled(): boolean {
@@ -67,8 +76,12 @@ function syncHub(): void {
 export async function runUpdateCheck(opts: { force?: boolean; notify?: boolean } = {}): Promise<UpdateResult | null> {
 	if (!opts.force) {
 		if (!updateChecksEnabled()) return null;
+		// Not connected yet: every release would look newer than 0.0.0
+		if (currentVersion() === UNKNOWN_VERSION) return null;
 		const last = Number(safeGet(LS_UPDATE_LAST) || 0);
 		if (Date.now() - last < CHECK_INTERVAL_MS) {
+			// Keep showing a known update after a page reload instead of forgetting it until the next check
+			updateState.value ??= cachedResult();
 			syncHub();
 			return updateState.value;
 		}
@@ -77,7 +90,11 @@ export async function runUpdateCheck(opts: { force?: boolean; notify?: boolean }
 	try {
 		const result = await checkForUpdate({ owner: OWNER, repo: REPO, currentVersion: currentVersion() });
 		updateState.value = result;
-		safeSet(LS_UPDATE_LAST, String(Date.now()));
+		// checkForUpdate() doesn't throw when offline or rate-limited; try again next time in that case
+		if (!result.error) {
+			safeSet(LS_UPDATE_LAST, String(Date.now()));
+			safeSet(LS_UPDATE_RESULT, JSON.stringify({ ...result, notes: null }));
+		}
 		if (opts.notify && result.updateAvailable && dismissedVersion.value !== result.latestVersion && !isUpdateHostActive()) {
 			const message = result.scenario === "dwcUpdate"
 				? t("notifyDwc", { version: result.latestVersion, dwc: result.requiredDwc })
@@ -93,7 +110,8 @@ export async function runUpdateCheck(opts: { force?: boolean; notify?: boolean }
 	}
 }
 
-registerUpdateChecker(PLUGIN_MANIFEST_ID, async () => { await runUpdateCheck({ force: true }); });
+/** Unregister from the shared hub when the plugin is unloaded. */
+export const stopUpdateChecks = registerUpdateChecker(PLUGIN_MANIFEST_ID, async () => { await runUpdateCheck({ force: true }); });
 
 export function dismissCurrentUpdate(): void {
 	const v = updateState.value?.latestVersion;

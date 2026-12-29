@@ -5,6 +5,7 @@ import {
 	goodBoundsFor,
 	paDecimalsFor,
 	analyseData,
+	type NextSweep,
 } from "../model/analysis";
 import { WARM_UP_SKIP, SLOPE_ASYM_PENALTY } from "../model/constants";
 import type { LogRow } from "../model/parse";
@@ -271,5 +272,31 @@ describe("analyseData", () => {
 			// Either a repeat (same step) or coarser step suggestion — both are valid
 			expect(result.nextSweep.params.pa_step).toBeGreaterThanOrEqual(0.005);
 		}
+	});
+});
+
+// ── Suggested sweeps ──────────────────────────────────────────────────────────
+
+describe("analyseData sweep suggestions", () => {
+	/** Values of start/steps/step from the suggested sweep. */
+	function sweepRange({ params: next }: NextSweep): [number, number] {
+		return [next.pa_start, next.pa_start + next.pa_step * (next.steps - 1)];
+	}
+
+	it("keeps the best PA inside the shifted range when it sits at the high edge", () => {
+		const rows = Array.from({ length: 20 }, (_, i) => makeRow(i, 0.1 + i * 0.005, 1000 - i * 30));
+		const best = findBest(rows)!;
+		const { nextSweep } = analyseData(rows, best, { pa_step: "0.005" }, 4, null);
+		expect(nextSweep).toBeTruthy();
+		const [lo, hi] = sweepRange(nextSweep!);
+		expect(lo).toBeLessThan(best.pa);
+		expect(hi).toBeGreaterThan(best.pa);
+	});
+
+	it("does not suggest going below zero when the sweep already starts at PA 0", () => {
+		const rows = Array.from({ length: 20 }, (_, i) => makeRow(i, i * 0.005, 500 + i * 30));
+		const { items, nextSweep } = analyseData(rows, findBest(rows)!, { pa_step: "0.005" }, 4, null);
+		expect(items.some((i) => /low(er)? (edge|end)/i.test(i.text))).toBe(false);
+		expect(nextSweep?.params.pa_start ?? 0).toBeGreaterThanOrEqual(0);
 	});
 });

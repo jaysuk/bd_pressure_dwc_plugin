@@ -3,7 +3,7 @@
  * PURE — no Vue/DWC imports.
  *
  * Mirrors the standalone /macros/bd_*.g files, but built for the Setup tab's native UI instead of
- * the macros' own M291 popups. The sensor firmware (see bd_pressure/firmware_src/Core-ALPS/Src/main.c)
+ * the macros' own M291 popups. The sensor firmware (see bd_pressure/firmware_src/Core/Src/main.c)
  * answers UART commands three different ways, which is why these builders aren't all shaped the same:
  *
  *  - Some commands (`s;`) make the SENSOR inject a full `M291 ... S2` popup back over the wire — RRF
@@ -11,25 +11,16 @@
  *    regardless of what triggered it; there's nothing here to parse, only a trigger to send.
  *  - Some commands (`v;`, `e;`, `r;`, `c;`, `L;`/`l;`, `d;`/`D;`) make the sensor emit `M118 P0 S"..."`
  *    — plain console text. Not capturable from a plugin's sendCode() reply, so these stay fire-and-forget.
- *  - Some commands (`ver;`, `mode;`, `Q;`) return a single raw byte, read into a GCode-local `var` via
- *    `M260.2`/`M261.2`. That `var` only survives within one GCode execution scope, so it's read back
- *    with an `echo` at the end of the SAME multi-line command — a macro-local `var` can't be read
- *    across two separate sendCode() calls. This is what lets Version/Mode/Threshold actually render
- *    natively in the tab instead of "check the console".
- *
- * The byte-read commands require the port to already be switched into device mode
- * (`buildDeviceModeCommand`) and switched back afterwards (`buildRawModeCommand`) — callers are
- * expected to send the switch-back in a `finally` so a failed read can't strand the port in device
- * mode (the macros this is based on don't guard against that).
+ *  - Some commands (`ver;`, `mode;`, `Q;`) return a single raw byte, read with `M260.2`/`M261.2` while the
+ *    port is in device mode. Those run as macros in /sys (bd_sensor_info.g, bd_sensor_test.g) that `echo`
+ *    the result back. They can't be sent as separate commands: RRF never discards variables created on the
+ *    HTTP channel, so `M261.2 V"..."` would fail with "already exists" on every use after the first, and
+ *    standalone DWC resolves sendCode() with the first line's (empty) reply. The macros also always switch
+ *    the port back to raw mode, even when the sensor doesn't answer.
  */
 
 /** Baud rates in the order the sensor firmware's table expects (index is what `b<N>;` selects). */
 export const BAUD_TABLE = [115200, 57600, 38400, 230400] as const;
-
-/** Switch the aux port into device mode (I2C-like addressed read/write via M260.2/M261.2). */
-export function buildDeviceModeCommand(port: number, baud: number): string {
-	return `M575 P${port} S7 B${baud}`;
-}
 
 /** Switch the aux port back to raw/gcode-passthrough mode — the sensor's normal operating mode. */
 export function buildRawModeCommand(port: number, baud: number): string {
@@ -69,14 +60,14 @@ export function buildAdcOutputCommand(uart: number, on: boolean): string {
 
 /** Threshold is a single value 1–99, same as bd_set_threshold.g's `{floor(input)};`. */
 export function buildThresholdSetCommand(uart: number, value: number): string {
-	const v = Math.min(99, Math.max(1, Math.floor(value)));
+	const v = Math.min(99, Math.max(1, Math.floor(value) || 1));
 	return `M118 P${uart} S"${v};"`;
 }
 
 // ── Baud rate change ─────────────────────────────────────────────────────────────────────────────
 // Mirrors bd_baud.g: trigger the sensor's own baud switch + reboot, then re-point the Duet's port at
-// the new rate. `global.bd_baud` is only updated for the running session — bd_globals.g itself must
-// still be edited by hand for it to survive a Duet reboot, exactly as bd_baud.g's own popup says.
+// the new rate. `global.bd_baud` is only updated for the running session — it must also be
+// set in bd_user_globals.g to survive a Duet reboot, exactly as bd_baud.g's own popup says.
 
 export function buildBaudChangeCommand(uart: number, baudIndex: number): string {
 	return `M118 P${uart} S"b${baudIndex};"`;
@@ -86,22 +77,9 @@ export function buildSetStoredBaudCommand(newBaud: number): string {
 }
 
 // ── Sensor info read (Version / Mode / Threshold) ───────────────────────────────────────────────
-// Combines the three byte-read queries into one device-mode session. Must run between
-// buildDeviceModeCommand()/buildRawModeCommand().
 
-export function buildSensorInfoReadCommand(port: number): string {
-	return [
-		`M260.2 P${port} S"ver;"`,
-		`G4 P300`,
-		`M261.2 P${port} B1 V"bd_ver_raw"`,
-		`M260.2 P${port} S"mode;"`,
-		`G4 P300`,
-		`M261.2 P${port} B1 V"bd_mode_raw"`,
-		`M260.2 P${port} S"Q;"`,
-		`G4 P200`,
-		`M261.2 P${port} B1 V"bd_threshold_raw"`,
-		`echo "ver_raw=" ^ var.bd_ver_raw[0] ^ " mode_raw=" ^ var.bd_mode_raw[0] ^ " threshold=" ^ var.bd_threshold_raw[0]`,
-	].join("\n");
+export function buildSensorInfoReadCommand(): string {
+	return 'M98 P"0:/sys/bd_sensor_info.g"';
 }
 
 export interface SensorInfo {
@@ -127,27 +105,10 @@ export function parseSensorInfoReply(reply: string): SensorInfo | null {
 }
 
 // ── UART self-test ───────────────────────────────────────────────────────────────────────────────
-// Mirrors bd_uart_test.g's ver;/mode;/c;/mode;/e; sequence exactly, but reports results via `echo`
-// (captured in the sendCode() reply) instead of `M118 P0` console lines, so the plugin can render
-// pass/fail natively instead of pointing the user at the console.
+// Same ver;/mode;/c;/mode;/e; sequence as bd_uart_test.g, but the result comes back in the sendCode() reply.
 
-export function buildUartTestCommand(port: number): string {
-	return [
-		`M260.2 P${port} S"ver;"`,
-		`G4 P300`,
-		`M261.2 P${port} B1 V"bd_ver_raw"`,
-		`M260.2 P${port} S"mode;"`,
-		`G4 P300`,
-		`M261.2 P${port} B1 V"bd_mode_raw"`,
-		`M260.2 P${port} S"c;"`,
-		`G4 P500`,
-		`M260.2 P${port} S"mode;"`,
-		`G4 P300`,
-		`M261.2 P${port} B1 V"bd_mode2_raw"`,
-		`M260.2 P${port} S"e;"`,
-		`G4 P200`,
-		`echo "ver_raw=" ^ var.bd_ver_raw[0] ^ " mode_raw=" ^ var.bd_mode_raw[0] ^ " mode2_raw=" ^ var.bd_mode2_raw[0]`,
-	].join("\n");
+export function buildUartTestCommand(): string {
+	return 'M98 P"0:/sys/bd_sensor_test.g"';
 }
 
 export interface UartTestResult {

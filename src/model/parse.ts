@@ -42,13 +42,19 @@ export interface StatusObj {
 	best_pa?: number;
 	best_res?: number;
 	log?: string;
+	msg?: string;
 	[key: string]: string | number | undefined;
 }
 
-/** Parse "key=value key=value ..." lines written by the macro into a typed status object. */
+/**
+ * Parse "key=value key=value ..." lines written by the macro into a typed status object. `log` and `msg` are
+ * always written last and can contain spaces (the log folder does), so they take the rest of the line.
+ */
 export function parseStatus(text: string): StatusObj {
 	const obj: Record<string, string | number | undefined> = {};
-	for (const pair of text.trim().split(/\s+/)) {
+	const tail = /(?:^|\s)(log|msg)=(.*)$/m.exec(text);
+	if (tail) obj[tail[1]] = tail[2].trim();
+	for (const pair of (tail ? text.slice(0, tail.index) : text).trim().split(/\s+/)) {
 		const eq = pair.indexOf("=");
 		if (eq > 0) obj[pair.slice(0, eq)] = pair.slice(eq + 1);
 	}
@@ -61,28 +67,25 @@ export function parseStatus(text: string): StatusObj {
 	return obj as StatusObj;
 }
 
-/** Parse a raw text blob (CSV without metadata) into LogRow[]. Skips comment and header lines. */
-export function parseLogRows(text: string): LogRow[] {
-	const rows: LogRow[] = [];
-	const lines = text.split("\n").map((l) => l.trim()).filter((l) => l && !l.startsWith("#"));
-	if (!lines.length) return rows;
+/** Parse the header line plus data lines into rows. Incomplete lines (e.g. one still being written) are dropped. */
+function parseRows(lines: string[]): LogRow[] {
+	if (!lines.length) return [];
 	const header = lines[0].split(",").map((h) => h.trim());
-	for (let i = 1; i < lines.length; i++) {
-		const parts = lines[i].split(",");
-		if (parts.length < 7) continue;
-		try {
-			rows.push({
-				iter: parseInt(parts[header.indexOf("iter")]),
-				pa:   parseFloat(parts[header.indexOf("pa")]),
-				res:  parseInt(parts[header.indexOf("res")]),
-				lk:   parseInt(parts[header.indexOf("lk")]),
-				rk:   parseInt(parts[header.indexOf("rk")]),
-				Hk:   parseInt(parts[header.indexOf("Hk")]),
-				Ha:   parseInt(parts[header.indexOf("Ha")]),
-			});
-		} catch (_) { /* skip malformed */ }
+	const cols = ["iter", "pa", "res", "lk", "rk", "Hk", "Ha"].map((name) => header.indexOf(name));
+	if (cols.includes(-1)) return [];
+	const rows: LogRow[] = [];
+	for (const line of lines.slice(1)) {
+		const parts = line.split(",");
+		const [iter, pa, res, lk, rk, Hk, Ha] = cols.map((c) => parseFloat(parts[c]));
+		const row = { iter, pa, res, lk, rk, Hk, Ha };
+		if (Object.values(row).every(Number.isFinite)) rows.push(row);
 	}
 	return rows;
+}
+
+/** Parse a raw text blob into LogRow[]. Skips comment lines. */
+export function parseLogRows(text: string): LogRow[] {
+	return parseRows(text.split("\n").map((l) => l.trim()).filter((l) => l && !l.startsWith("#")));
 }
 
 /** Full CSV parser: extracts # comment metadata and data rows. Returns error string if unusable. */
@@ -104,23 +107,7 @@ export function parseCSV(text: string): ParseCSVResult {
 		dataLines.push(line);
 	}
 	if (!dataLines.length) return { rows: [], meta, error: "File is empty" };
-	const header = dataLines[0].split(",").map((h) => h.trim());
-	const rows: LogRow[] = [];
-	for (let i = 1; i < dataLines.length; i++) {
-		const parts = dataLines[i].split(",");
-		if (parts.length < 7) continue;
-		try {
-			rows.push({
-				iter: parseInt(parts[header.indexOf("iter")]),
-				pa:   parseFloat(parts[header.indexOf("pa")]),
-				res:  parseInt(parts[header.indexOf("res")]),
-				lk:   parseInt(parts[header.indexOf("lk")]),
-				rk:   parseInt(parts[header.indexOf("rk")]),
-				Hk:   parseInt(parts[header.indexOf("Hk")]),
-				Ha:   parseInt(parts[header.indexOf("Ha")]),
-			});
-		} catch (_) { /* skip malformed */ }
-	}
+	const rows = parseRows(dataLines);
 	if (!rows.length) return { rows, meta, error: "No valid data rows found" };
 	return { rows, meta };
 }

@@ -44,9 +44,18 @@ export function buildStartCommands(params: CalibParams, hotendPreset: string): s
 	];
 }
 
-/** Build the command to stop the calibration macro. */
+/**
+ * Build the command that ends the macro's heating wait. M108 does nothing else, so stopping a run also needs
+ * the abort file (ABORT_PATH), which the macro checks before every pass.
+ */
 export function buildStopCommand(): string {
 	return "M108";
+}
+
+/** RRF reports a rejected command in the reply text (sendCode resolves normally). Returns that text, or null. */
+export function gcodeError(reply: unknown): string | null {
+	const match = typeof reply === "string" ? /^Error:\s*(.*)$/m.exec(reply) : null;
+	return match ? match[1].trim() || "unknown error" : null;
 }
 
 /** Build the command to clear the status file before a new run. */

@@ -16,12 +16,15 @@ G4 P100
 
 M260.2 P{global.bd_port} S"Q;"
 M261.2 P{global.bd_port} B1 V"bd_threshold"
+var current = "unknown"
+if result == 0
+    set var.current = {var.bd_threshold[0] ^ ""}
 
 ; Restore raw mode
 M575 P{global.bd_port} S2 B{global.bd_baud}
 G4 P100
 
-M291 P{"Enter new trigger threshold (1–99)<br><br>Higher = less sensitive<br>Lower = more sensitive<br><br><b>Current value: " ^ var.bd_threshold[0] ^ "</b>"} R"bd_pressure threshold" S5 L1 H99 J2
+M291 P{"Enter new trigger threshold (1–99)<br><br>Higher = less sensitive<br>Lower = more sensitive<br><br><b>Current value: " ^ var.current ^ "</b>"} R"bd_pressure threshold" S5 L1 H99 J2
 if result != -1
     M118 P{global.bd_uart} S{floor(input) ^ ";"}
     M291 P{"Threshold set to <b>" ^ floor(input) ^ "</b>"} R"bd_pressure threshold" S2 T3

@@ -6,7 +6,8 @@
 ;
 ; The sensor saves the new rate to flash and reboots automatically.
 ; This macro switches the Duet port to match and updates global.bd_baud.
-; You must also update the bd_baud value in bd_globals.g to persist across Duet reboots.
+; You must also set bd_baud in /sys/bd_user_globals.g for it to persist across Duet reboots
+; (see the top of bd_globals.g).
 
 M291 P{"Select the new baud rate for bd_pressure.<br><br><b>Current rate: " ^ global.bd_baud ^ "</b><br>Default is <b>115200</b>."} R"bd_pressure baud rate" S4 K{"115200","57600","38400","230400"} J2
 if result == -1
@@ -32,4 +33,4 @@ M575 P{global.bd_port} S2 B{var.baud_val}
 G4 P1500
 set global.bd_baud = var.baud_val
 
-M291 P{"<b>bd_pressure</b> is now running at <b>" ^ var.baud_val ^ " baud</b>.<br><br>Update <b>bd_globals.g</b> and set:<br>global bd_baud = " ^ var.baud_val} R"bd_pressure baud rate" S2
+M291 P{"<b>bd_pressure</b> is now running at <b>" ^ var.baud_val ^ " baud</b>.<br><br>To keep it after a reboot, set bd_baud to " ^ var.baud_val ^ " in <b>/sys/bd_user_globals.g</b>."} R"bd_pressure baud rate" S2

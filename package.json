@@ -3,6 +3,7 @@
   "version": "2.1.0",
   "description": "bd_pressure Pressure Advance calibration — a DuetWebControl 3.7 plugin.",
   "private": true,
+  "type": "module",
   "license": "GPL-3.0-or-later",
   "homepage": "https://github.com/jaysuk/bd_pressure_dwc_plugin",
   "scripts": {
@@ -14,17 +15,17 @@
     "release": "node scripts/release.mjs"
   },
   "dependencies": {
-    "chart.js": "^4.4.6",
-    "dwc-plugin-runtime": "github:jaysuk/dwc-plugin-runtime#v0.8.3"
+    "chart.js": "^4.6.4",
+    "dwc-plugin-runtime": "^0.8.9"
   },
   "devDependencies": {
-    "@vitejs/plugin-vue": "^5.2.4",
-    "@vitest/coverage-v8": "^4.1.8",
-    "@vue/test-utils": "^2.4.6",
-    "dwc-plugin-test-kit": "github:jaysuk/dwc-plugin-test-kit#v0.2.4",
-    "happy-dom": "^15.11.7",
-    "vitest": "^4.1.8",
-    "vue": "^3.5.30",
-    "vuetify": "^4.1.0"
+    "@vitejs/plugin-vue": "^6.1.2",
+    "@vitest/coverage-v8": "^5.1.2",
+    "@vue/test-utils": "^2.6.0",
+    "dwc-plugin-test-kit": "^0.2.11",
+    "happy-dom": "^21.0.4",
+    "vitest": "^5.1.2",
+    "vue": "^3.5.48",
+    "vuetify": "^4.4.2"
   }
 }

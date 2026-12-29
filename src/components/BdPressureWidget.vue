@@ -16,7 +16,7 @@
 		<!-- Header -->
 		<div class="d-flex align-center mb-2">
 			<v-icon size="small" class="mr-2">mdi-chart-line</v-icon>
-			<span class="text-subtitle-2">PA Calibration</span>
+			<span class="text-title-small">PA Calibration</span>
 			<v-spacer />
 			<v-chip v-if="sourceLabel && !isRunning" size="x-small" variant="tonal">{{ sourceLabel }}</v-chip>
 			<v-btn icon="mdi-refresh" variant="text" size="x-small" :loading="loading" title="Reload latest log" @click="loadLatest" />
@@ -33,20 +33,20 @@
 		<!-- No data -->
 		<div v-else-if="!best && !loading" class="flex-grow-1 d-flex flex-column align-center justify-center text-medium-emphasis">
 			<v-icon size="32" class="mb-1">mdi-tune-variant</v-icon>
-			<div class="text-caption text-center">{{ errorMsg || "No calibration log yet — run one from the full page." }}</div>
+			<div class="text-body-small text-center">{{ errorMsg || "No calibration log yet — run one from the full page." }}</div>
 		</div>
 
 		<!-- Result -->
 		<template v-else-if="best">
 			<div class="d-flex align-baseline mb-1">
-				<span class="text-caption text-medium-emphasis mr-2">Best PA</span>
-				<span class="text-h5 font-weight-medium">{{ best.pa.toFixed(dp) }}</span>
+				<span class="text-body-small text-medium-emphasis mr-2">Best PA</span>
+				<span class="text-headline-small font-weight-medium">{{ best.pa.toFixed(dp) }}</span>
 				<v-spacer />
 				<v-btn size="x-small" variant="tonal" prepend-icon="mdi-content-copy" @click="copyM572">M572</v-btn>
 			</div>
 			<div class="bdw-chart flex-grow-1"><canvas ref="chartCanvas" /></div>
 			<div v-if="analysisItems.length" class="mt-1">
-				<div v-for="(it, i) in analysisItems" :key="i" class="d-flex align-center text-caption">
+				<div v-for="(it, i) in analysisItems" :key="i" class="d-flex align-center text-body-small">
 					<v-icon :color="it.color" size="x-small" class="mr-1">{{ it.icon }}</v-icon>
 					<span class="text-truncate">{{ it.text }}</span>
 				</div>
@@ -64,6 +64,7 @@ import { computed, nextTick, onActivated, onBeforeUnmount, onDeactivated, onMoun
 import { useRouter } from "vue-router";
 
 import { Chart, registerables } from "chart.js";
+import { copyText } from "dwc-plugin-runtime";
 
 import { useMachineStore } from "@/stores/machine";
 import { LogLevel, useUiStore } from "@/stores/ui";
@@ -72,6 +73,7 @@ import { LOG_DIR, STATUS_PATH, ROUTE_PATH, POLL_INTERVAL_MS } from "../model/con
 import { parseCSV, parseStatus, type LogRow, type LogMeta } from "../model/parse";
 import { analyseData, buildChartData, findBest, paDecimalsFor, type AnalysisItem } from "../model/analysis";
 import { buildM572 } from "../model/gcode";
+import { httpMacroActive, isActiveState } from "../model/live";
 import { applying, applyUpdateNow, dismissCurrentUpdate, pendingReload, updateState } from "../model/updateCheck";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -91,11 +93,12 @@ const live = ref<ReturnType<typeof parseStatus>>({});
 
 const best = computed(() => findBest(rows.value));
 const dp = computed(() => paDecimalsFor(rows.value));
-const isRunning = computed(() => live.value.state === "running");
+const isRunning = computed(() => isActiveState(live.value));
 const liveProgress = computed(() => {
-	const s = live.value as { iter?: number; total?: number; pa?: number };
-	if (s.iter != null && s.total != null) return `pass ${s.iter} / ${s.total}`;
-	if (s.pa != null) return `PA ${s.pa}`;
+	const s = live.value;
+	if (s.state === "running" && s.step != null && s.steps != null) return `step ${s.step} / ${s.steps}`;
+	if (s.state === "heating") return "heating";
+	if (s.state === "priming" || s.state === "warmup") return "warming up";
 	return "in progress";
 });
 const analysisItems = computed<AnalysisItem[]>(() => {
@@ -118,6 +121,7 @@ function drawChart(): void {
 	const d = buildChartData(rows.value, dp.value);
 	const bestLabel = best.value ? best.value.pa.toFixed(dp.value) : "";
 	const pointColors = d.pa.map((p) => (p === bestLabel ? "#e53935" : "rgba(25,118,210,0.6)"));
+	if (chart && chart.canvas !== chartCanvas.value) { chart.destroy(); chart = null; }
 	if (chart) {
 		chart.data.labels = d.pa;
 		chart.data.datasets[0].data = d.res;
@@ -181,21 +185,29 @@ async function loadLatest(): Promise<void> {
 	}
 }
 
+let polling = false;
 async function pollStatus(): Promise<void> {
-	try { live.value = parseStatus(await download(STATUS_PATH)); } catch { live.value = {}; }
+	// The status file only matters while a macro runs. This also ignores a stale one left by a reset mid-run.
+	if (httpMacroActive(machineStore.model) !== true) { live.value = {}; return; }
+	if (polling) return;
+	polling = true;
+	try {
+		const status = parseStatus(await download(STATUS_PATH));
+		if (status.state) live.value = status;
+	} catch { /* being rewritten: keep the last status */ } finally {
+		polling = false;
+	}
 }
 
 const logExtruderIndex = computed(() => {
 	const e = parseInt(meta.value.extruder ?? "");
 	return isNaN(e) ? 0 : e;
 });
-function copyM572(): void {
+async function copyM572(): Promise<void> {
 	if (!best.value) return;
 	const cmd = buildM572(logExtruderIndex.value, best.value.pa, dp.value);
-	navigator.clipboard?.writeText(cmd).then(
-		() => uiStore.makeNotification(LogLevel.success, "PA Calibration", `Copied: ${cmd}`),
-		() => uiStore.makeNotification(LogLevel.warning, "PA Calibration", "Couldn't access the clipboard."),
-	);
+	if (await copyText(cmd)) uiStore.makeNotification(LogLevel.success, "PA Calibration", `Copied: ${cmd}`);
+	else uiStore.makeNotification(LogLevel.warning, "PA Calibration", `Couldn't access the clipboard. Command: ${cmd}`);
 }
 
 function openFullPage(): void { void router.push(ROUTE_PATH); }
@@ -220,6 +232,8 @@ onBeforeUnmount(() => { stopPolling(); chart?.destroy(); chart = null; });
 
 // react to live → idle transitions (refresh the result when a sweep finishes)
 watch(isRunning, onStatusTick);
+// The canvas only exists while a result is shown, so (re)draw whenever it appears
+watch(chartCanvas, (el) => { if (el) drawChart(); });
 </script>
 
 <style scoped>

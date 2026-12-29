@@ -79,7 +79,7 @@
 		     LEFT PANEL — parameters
 		     ================================================================ -->
 		<v-col v-show="activeTab === 'live'" cols="12" md="2" class="params-panel pa-3" style="overflow-y:auto;align-self:stretch">
-			<div class="text-subtitle-2 mb-2">
+			<div class="text-title-small mb-2">
 				<v-icon size="small" class="mr-1">mdi-tune</v-icon>Parameters
 			</div>
 
@@ -98,113 +98,94 @@
 					<HelpTip text="Selects a preset PA sweep range and step size tuned for your hotend type. Choosing a preset also enables range-checking in the Analysis panel. Changing PA start/step/steps manually switches back to Custom." :href="DOCS_URL" />
 				</template>
 			</v-select>
-			<div v-if="currentPreset.note" class="text-caption mb-3" style="opacity:0.55;line-height:1.3">
+			<div v-if="currentPreset.note" class="text-body-small mb-3" style="opacity:0.55;line-height:1.3">
 				{{ currentPreset.note }}
 			</div>
 			<div v-else class="mb-3" />
 
 			<div class="param-section-title">Tool</div>
-			<v-text-field
-				:model-value="params.tool"
-				@update:model-value="v => params.tool = parseInt(String(v)) || 0"
-				variant="outlined" density="compact" hide-details
-				label="Tool #" inputmode="numeric" class="mb-2" :disabled="isRunning"
-			>
-				<template #append-inner><HelpTip text="Which tool to heat and calibrate (T0, T1 …). The extruder index is derived automatically from the selected tool." /></template>
-			</v-text-field>
+			<NumField
+				v-model="params.tool"
+				label="Tool #" integer :disabled="isRunning"
+				help="Which tool to heat and calibrate (T0, T1 …). The extruder index is derived automatically from the selected tool."
+			/>
 
 			<div class="param-section-title">Temperature</div>
-			<v-text-field
-				:model-value="params.nozzle_temp"
-				@update:model-value="v => params.nozzle_temp = parseInt(String(v)) || 210"
-				variant="outlined" density="compact" hide-details
-				label="Nozzle" inputmode="numeric" class="mb-2" :disabled="isRunning" suffix="°C"
+			<NumField
+				v-model="params.nozzle_temp"
+				label="Nozzle" integer :min="1" :max="500" suffix="°C" :disabled="isRunning"
 			/>
 
 			<div class="param-section-title">PA sweep</div>
-			<v-text-field
-				:model-value="params.pa_start"
-				@update:model-value="v => { params.pa_start = parseFloat(String(v)) || 0; hotendPreset = 'custom' }"
-				variant="outlined" density="compact" hide-details
-				label="PA start" inputmode="decimal" class="mb-2" :disabled="isRunning"
-			>
-				<template #append-inner><HelpTip text="Lowest PA value to test. Use 0 for a first run, or narrow the range after an initial sweep to refine the result." /></template>
-			</v-text-field>
-			<v-text-field
-				:model-value="params.pa_step"
-				@update:model-value="v => { params.pa_step = parseFloat(String(v)) || 0.005; hotendPreset = 'custom' }"
-				variant="outlined" density="compact" hide-details
-				label="PA step" inputmode="decimal" class="mb-2" :disabled="isRunning"
-			>
-				<template #append-inner><HelpTip text="PA increase between iterations. Smaller gives finer resolution but more time; larger gives a faster wide scan. The hotend preset sets a sensible default." /></template>
-			</v-text-field>
-			<v-text-field
-				:model-value="params.steps"
-				@update:model-value="v => { params.steps = parseInt(String(v)) || 50; hotendPreset = 'custom' }"
-				variant="outlined" density="compact" hide-details
-				label="Steps" inputmode="numeric" class="mb-2" :disabled="isRunning"
-			>
-				<template #append-inner><HelpTip text="Number of PA values to test. Total range covered = PA start + (steps − 1) × step. 50 steps is a good default for an initial scan." /></template>
-			</v-text-field>
-			<v-text-field
-				:model-value="params.warmup_steps"
-				@update:model-value="v => params.warmup_steps = parseInt(String(v)) || 0"
-				variant="outlined" density="compact" hide-details
-				label="Warm-up passes" inputmode="numeric" class="mb-2" :disabled="isRunning"
-			>
-				<template #append-inner><HelpTip text="Extrusion passes at PA=0 run before the sweep to stabilise the hotend and sensor. These are not recorded. Set to 0 to skip; 8 is a good default." /></template>
-			</v-text-field>
+			<NumField
+				v-model="params.pa_start"
+				label="PA start" :disabled="isRunning"
+				@update:model-value="hotendPreset = 'custom'"
+				help="Lowest PA value to test. Use 0 for a first run, or narrow the range after an initial sweep to refine the result."
+			/>
+			<NumField
+				v-model="params.pa_step"
+				label="PA step" :min="0.00001" :disabled="isRunning"
+				@update:model-value="hotendPreset = 'custom'"
+				help="PA increase between iterations. Smaller gives finer resolution but more time; larger gives a faster wide scan. The hotend preset sets a sensible default."
+			/>
+			<NumField
+				v-model="params.steps"
+				label="Steps" integer :min="3" :max="500" :disabled="isRunning"
+				@update:model-value="hotendPreset = 'custom'"
+				help="Number of PA values to test. Total range covered = PA start + (steps − 1) × step. 50 steps is a good default for an initial scan."
+			/>
+			<NumField
+				v-model="params.warmup_steps"
+				label="Warm-up passes" integer :max="100" :disabled="isRunning"
+				help="Extrusion passes at PA=0 run before the sweep to stabilise the hotend and sensor. These are not recorded. Set to 0 to skip; 8 is a good default."
+			/>
 			<v-switch
 				v-model="params.bidirectional"
 				density="compact" hide-details
 				label="Bidirectional passes" class="mb-2 mt-0" :disabled="isRunning"
 			/>
 			<HelpTip class="mb-1" text="When enabled, each step extrudes on the return move instead of travelling empty, roughly halving run time. Disable if results seem noisier than expected." />
-			<div class="text-caption mb-3" style="opacity:0.6">
+			<div class="text-body-small mb-3" style="opacity:0.6">
 				Range: {{ params.pa_start.toFixed(livePaDecimals) }} – {{ paEnd.toFixed(livePaDecimals) }}
 			</div>
 
 			<div class="param-section-title">Speeds (mm/min)</div>
-			<v-text-field
-				:model-value="params.low_speed"
-				@update:model-value="v => params.low_speed = parseInt(String(v)) || 1020"
-				variant="outlined" density="compact" hide-details
-				label="Slow" inputmode="numeric" class="mb-2" :disabled="isRunning"
+			<NumField
+				v-model="params.low_speed"
+				label="Slow" integer :min="1" :disabled="isRunning"
 			/>
-			<v-text-field
-				:model-value="params.high_speed"
-				@update:model-value="v => params.high_speed = parseInt(String(v)) || 10740"
-				variant="outlined" density="compact" hide-details
-				label="Fast" inputmode="numeric" class="mb-2" :disabled="isRunning"
+			<NumField
+				v-model="params.high_speed"
+				label="Fast" integer :min="1" :disabled="isRunning"
 			/>
-			<v-text-field
-				:model-value="params.travel_speed"
-				@update:model-value="v => params.travel_speed = parseInt(String(v)) || 18000"
-				variant="outlined" density="compact" hide-details
-				label="Travel" inputmode="numeric" class="mb-2" :disabled="isRunning"
+			<NumField
+				v-model="params.travel_speed"
+				label="Travel" integer :min="1" :disabled="isRunning"
 			/>
 
 			<div class="param-section-title">Z height</div>
-			<v-text-field
-				:model-value="params.z_height"
-				@update:model-value="v => params.z_height = parseFloat(String(v)) || 50"
-				variant="outlined" density="compact" hide-details
-				label="Z" inputmode="decimal" class="mb-3" :disabled="isRunning" suffix="mm"
+			<NumField
+				v-model="params.z_height"
+				label="Z" :min="1" suffix="mm" :disabled="isRunning"
 			/>
 
 			<v-divider class="mb-3" />
 
-			<v-alert v-if="hotendPreset === 'unknown'" type="info" density="compact" class="mb-2 text-caption">
+			<v-alert v-if="hotendPreset === 'unknown'" type="info" density="compact" class="mb-2 text-body-small">
 				Select a hotend type above to enable calibration.
 			</v-alert>
-			<v-btn block color="success" :disabled="isRunning || hotendPreset === 'unknown'" @click="startCalibration" class="mb-2">
+			<v-alert v-if="jobActive" type="warning" density="compact" class="mb-2 text-body-small">
+				Calibration is not available while a print job is active.
+			</v-alert>
+			<v-btn block color="success" :disabled="isRunning || jobActive || hotendPreset === 'unknown'" @click="startCalibration" class="mb-2">
 				<v-icon class="mr-1">mdi-play</v-icon>Start
 			</v-btn>
 			<HelpTip class="mb-1" text="Heats the nozzle, primes the sensor, runs warm-up passes, then sweeps PA across the configured range. Charts update live as data arrives. Results are saved to the Duet SD card automatically." :href="DOCS_URL" />
-			<v-btn block color="error" :disabled="!isRunning" @click="stopCalibration" variant="outlined">
+			<v-btn block color="error" :disabled="!canAbort || stopping" :loading="stopping" @click="stopCalibration" variant="outlined">
 				<v-icon class="mr-1">mdi-stop</v-icon>Abort
 			</v-btn>
-			<HelpTip class="mb-1" text="Sends a stop command to the macro. Data collected so far is preserved in the log file and will still appear in the Log Viewer tab." />
+			<HelpTip class="mb-1" text="Stops the run at the end of the current pass, turns the heater off, returns the sensor to endstop mode and restores the previous pressure advance. Data collected so far stays in the log file." />
 
 			<!-- Live status -->
 			<div v-if="liveStatus.state" class="mt-3">
@@ -229,6 +210,9 @@
 					<span v-else-if="liveStatus.state === 'aborted'">
 						<v-icon size="small" color="warning">mdi-alert</v-icon> Aborted
 					</span>
+					<span v-else-if="liveStatus.state === 'error'">
+						<v-icon size="small" color="error">mdi-alert-circle</v-icon> Failed
+					</span>
 				</div>
 			</div>
 		</v-col>
@@ -241,7 +225,7 @@
 				<v-card-title class="pb-1 pt-0">
 					<v-icon class="mr-2">mdi-chart-line</v-icon>
 					bd_pressure — PA Calibration
-					<v-chip size="x-small" class="ml-2" color="blue-grey-darken-3">v{{ pluginVersion }}</v-chip>
+					<v-chip variant="flat" size="x-small" class="ml-2" color="blue-grey-darken-3">v{{ pluginVersion }}</v-chip>
 					<v-spacer />
 					<v-btn
 						icon
@@ -322,30 +306,30 @@
 								<HelpTip text="The PA value with the lowest composite score (res + 0.5 × |lk − rk|) so far. The Copy M572 button appears when the sweep is done — paste the result into config.g." />
 								<v-btn v-if="liveStatus.state === 'done'" size="small" variant="outlined" class="ml-3" color="white" @click="copyLiveM572">
 									<v-icon size="small" class="mr-1">mdi-content-copy</v-icon>
-									Copy M572 D0 S{{ liveBest.pa.toFixed(livePaDecimals) }}
+									Copy M572 D{{ liveExtruder }} S{{ liveBest.pa.toFixed(livePaDecimals) }}
 								</v-btn>
 							</v-alert>
 							<v-snackbar v-model="copiedLive" :timeout="2000" color="success" location="top">M572 command copied</v-snackbar>
 
 							<template v-if="liveRows.length">
-								<v-row dense>
+								<v-row density="compact">
 									<v-col cols="12">
 										<div class="d-flex align-center mb-1">
-											<span class="text-caption font-weight-medium">Pressure score (res)</span>
+											<span class="text-body-small font-weight-medium">Pressure score (res)</span>
 											<HelpTip class="ml-1" text="Lower res is better — it measures how far the pressure profile deviated from ideal during that extrusion move. The red dashed line marks the recommended PA; the green band spans values within 20% of the best composite score." />
 										</div>
 										<div class="chart-wrap chart-wrap--tall"><canvas ref="liveChartResEl"></canvas></div>
 									</v-col>
 									<v-col cols="12">
 										<div class="d-flex align-center mb-1">
-											<span class="text-caption font-weight-medium">Slopes (lk / rk)</span>
+											<span class="text-body-small font-weight-medium">Slopes (lk / rk)</span>
 											<HelpTip class="ml-1" text="lk is the pressure build-up slope entering the fast segment; rk is the bleed-off slope leaving it. At the ideal PA value both should be low and roughly equal." />
 										</div>
 										<div class="chart-wrap chart-wrap--short"><canvas ref="liveChartSlopesEl"></canvas></div>
 									</v-col>
 									<v-col cols="12">
 										<div class="d-flex align-center mb-1">
-											<span class="text-caption font-weight-medium">Signal quality (Hk / Ha)</span>
+											<span class="text-body-small font-weight-medium">Signal quality (Hk / Ha)</span>
 											<HelpTip class="ml-1" text="Hk and Ha are the peak signal amplitudes on the entry and exit sides of the move. Values near 255 indicate a clean strong signal; values below ~30 suggest the sensor did not register the pressure event clearly." />
 										</div>
 										<div class="chart-wrap chart-wrap--short"><canvas ref="liveChartHEl"></canvas></div>
@@ -374,21 +358,21 @@
 								</div>
 								<HelpTip class="mt-2" text="Accepts the pa_YYYYMMDD_HHMMSS.csv files saved in /sys/PA Calibration/ on the Duet SD card. You can also load a log directly from the printer using the picker in the title bar." />
 							</div>
-							<input ref="fileInputEl" type="file" accept=".txt,.csv" style="display:none" @change="onFileSelect" />
+							<input ref="fileInputEl" type="file" accept=".txt,.csv" class="d-none" @change="onFileSelect" />
 
 							<v-alert v-if="logError" type="error" density="compact" closable @click:close="logError = ''" class="mt-2">{{ logError }}</v-alert>
 
 							<template v-if="rows.length">
 								<div v-if="hasMetadata" class="mb-3">
-									<v-chip v-if="meta.date"        size="small" class="meta-chip" color="blue-grey-darken-2"><v-icon start size="x-small">mdi-calendar</v-icon>{{ meta.date }}</v-chip>
-									<v-chip v-if="meta.rrf_version" size="small" class="meta-chip" color="blue-grey-darken-2"><v-icon start size="x-small">mdi-chip</v-icon>RRF: {{ meta.rrf_version }}</v-chip>
-									<v-chip v-if="meta.bd_version"  size="small" class="meta-chip" color="blue-grey-darken-2"><v-icon start size="x-small">mdi-memory</v-icon>{{ meta.bd_version }}</v-chip>
-									<v-chip v-if="meta.mode"        size="small" class="meta-chip" :color="meta.mode === 'pa' ? 'teal-darken-2' : 'deep-purple-darken-2'"><v-icon start size="x-small">mdi-sine-wave</v-icon>mode: {{ meta.mode }}</v-chip>
-									<v-chip v-if="meta.nozzle_temp" size="small" class="meta-chip" color="orange-darken-3"><v-icon start size="x-small">mdi-thermometer</v-icon>{{ meta.nozzle_temp }}°C</v-chip>
-									<v-chip v-if="meta.pa_start && meta.pa_step && meta.steps" size="small" class="meta-chip" color="blue-grey-darken-2">
+									<v-chip variant="flat" v-if="meta.date"        size="small" class="meta-chip" color="blue-grey-darken-2"><v-icon start size="x-small">mdi-calendar</v-icon>{{ meta.date }}</v-chip>
+									<v-chip variant="flat" v-if="meta.rrf_version" size="small" class="meta-chip" color="blue-grey-darken-2"><v-icon start size="x-small">mdi-chip</v-icon>RRF: {{ meta.rrf_version }}</v-chip>
+									<v-chip variant="flat" v-if="meta.bd_version"  size="small" class="meta-chip" color="blue-grey-darken-2"><v-icon start size="x-small">mdi-memory</v-icon>{{ meta.bd_version }}</v-chip>
+									<v-chip variant="flat" v-if="meta.mode"        size="small" class="meta-chip" :color="meta.mode === 'pa' ? 'teal-darken-2' : 'deep-purple-darken-2'"><v-icon start size="x-small">mdi-sine-wave</v-icon>mode: {{ meta.mode }}</v-chip>
+									<v-chip variant="flat" v-if="meta.nozzle_temp" size="small" class="meta-chip" color="orange-darken-3"><v-icon start size="x-small">mdi-thermometer</v-icon>{{ meta.nozzle_temp }}°C</v-chip>
+									<v-chip variant="flat" v-if="meta.pa_start && meta.pa_step && meta.steps" size="small" class="meta-chip" color="blue-grey-darken-2">
 										<v-icon start size="x-small">mdi-ray-start-arrow</v-icon>PA {{ meta.pa_start }} + {{ meta.pa_step }} × {{ meta.steps }}
 									</v-chip>
-									<v-chip v-if="meta.hotend_preset && meta.hotend_preset !== 'custom'" size="small" class="meta-chip" color="indigo-darken-2">
+									<v-chip variant="flat" v-if="meta.hotend_preset && meta.hotend_preset !== 'custom'" size="small" class="meta-chip" color="indigo-darken-2">
 										<v-icon start size="x-small">mdi-printer-3d-nozzle</v-icon>{{ meta.hotend_preset }}
 									</v-chip>
 								</div>
@@ -404,24 +388,24 @@
 								</v-alert>
 								<v-snackbar v-model="copied" :timeout="2000" color="success" location="top">M572 command copied to clipboard</v-snackbar>
 
-								<v-row dense>
+								<v-row density="compact">
 									<v-col cols="12">
 										<div class="d-flex align-center mb-1">
-											<span class="text-caption font-weight-medium">Pressure score (res)</span>
+											<span class="text-body-small font-weight-medium">Pressure score (res)</span>
 											<HelpTip class="ml-1" text="Lower res is better — it measures how far the pressure profile deviated from ideal. The red dashed line shows the recommended PA (composite score minimum); the green band covers values within 20% of that minimum." />
 										</div>
 										<div class="chart-wrap chart-wrap--tall"><canvas ref="chartResEl"></canvas></div>
 									</v-col>
 									<v-col cols="12">
 										<div class="d-flex align-center mb-1">
-											<span class="text-caption font-weight-medium">Slopes (lk / rk)</span>
+											<span class="text-body-small font-weight-medium">Slopes (lk / rk)</span>
 											<HelpTip class="ml-1" text="lk (left slope) measures the pressure spike entering the fast segment; rk (right slope) measures the bleed-off leaving it. Ideal PA gives low, symmetric slopes." />
 										</div>
 										<div class="chart-wrap chart-wrap--short"><canvas ref="chartSlopesEl"></canvas></div>
 									</v-col>
 									<v-col cols="12">
 										<div class="d-flex align-center mb-1">
-											<span class="text-caption font-weight-medium">Signal quality (Hk / Ha)</span>
+											<span class="text-body-small font-weight-medium">Signal quality (Hk / Ha)</span>
 											<HelpTip class="ml-1" text="Hk and Ha are peak signal amplitudes on the entry and exit sides. Values near 255 indicate a clean, strong signal; very low values suggest the sensor did not register the pressure event clearly." />
 										</div>
 										<div class="chart-wrap chart-wrap--short"><canvas ref="chartHEl"></canvas></div>
@@ -429,7 +413,7 @@
 								</v-row>
 
 								<v-card variant="outlined" class="mt-4" v-if="analysis.items.length">
-									<v-card-title class="text-subtitle-1 pb-1">
+									<v-card-title class="text-title-medium pb-1">
 										<v-icon size="small" class="mr-1">mdi-lightbulb-outline</v-icon>Analysis
 										<HelpTip class="ml-1" text="Automated assessment of the sweep: checks noise level, whether the best PA is near the sweep edge, and whether the result is a clear minimum or a noisy plateau. Follow the suggested action before deciding to zoom in." />
 									</v-card-title>
@@ -440,11 +424,11 @@
 										</div>
 										<template v-if="analysis.nextSweep">
 											<v-divider class="my-3" />
-											<div class="text-subtitle-2 mb-1 d-flex align-center">
+											<div class="text-title-small mb-1 d-flex align-center">
 												<v-icon size="small" class="mr-1">mdi-magnify-plus-outline</v-icon>Suggested next sweep
 												<HelpTip class="ml-1" text="A narrower or shifted sweep calculated from the current result. Use Load into Live Run to apply these parameters directly, or Copy to paste the parameters manually." />
 											</div>
-											<div class="text-body-2 mb-2">{{ analysis.nextSweep.reason }}</div>
+											<div class="text-body-medium mb-2">{{ analysis.nextSweep.reason }}</div>
 											<code class="next-sweep-code">{{ analysis.nextSweep.code }}</code>
 											<v-btn size="small" variant="text" class="mt-2" @click="copyNextSweep"><v-icon size="small" class="mr-1">mdi-content-copy</v-icon>Copy</v-btn>
 											<v-btn size="small" variant="outlined" class="mt-2 ml-1" color="primary" @click="applyNextSweep"><v-icon size="small" class="mr-1">mdi-play-circle-outline</v-icon>Load into Live Run</v-btn>
@@ -484,21 +468,21 @@
 					<v-tabs-window-item value="help">
 						<v-card-text class="pt-2" style="max-width:860px">
 
-							<div class="text-h6 mb-1">bd_pressure PA Calibration — Help</div>
-							<div class="text-body-2 mb-4" style="opacity:0.7">Pressure Advance calibration using the bd_pressure strain-gauge sensor</div>
+							<div class="text-title-large mb-1">bd_pressure PA Calibration — Help</div>
+							<div class="text-body-medium mb-4" style="opacity:0.7">Pressure Advance calibration using the bd_pressure strain-gauge sensor</div>
 
 							<v-divider class="mb-4" />
 
-							<div class="text-subtitle-1 mb-1"><v-icon size="small" class="mr-1" color="primary">mdi-information-outline</v-icon>What is Pressure Advance?</div>
-							<p class="text-body-2">When an extruder pushes filament, the melt zone and bowden tube act like a spring — pressure builds up on acceleration and bleeds off on deceleration. This causes blobs at corners and gaps after them. Pressure Advance (PA) adds a small extra push on the way into a move and a small retraction on the way out, cancelling the effect. Getting the value right matters: too low leaves blobs, too high leaves gaps or ringing.</p>
-							<p class="text-body-2 mb-4">Traditional PA tuning requires printing a test pattern and measuring it by eye. This plugin calibrates PA automatically by measuring extruder back-pressure directly with the bd_pressure sensor — no test prints needed.</p>
+							<div class="text-title-medium mb-1"><v-icon size="small" class="mr-1" color="primary">mdi-information-outline</v-icon>What is Pressure Advance?</div>
+							<p class="text-body-medium">When an extruder pushes filament, the melt zone and bowden tube act like a spring — pressure builds up on acceleration and bleeds off on deceleration. This causes blobs at corners and gaps after them. Pressure Advance (PA) adds a small extra push on the way into a move and a small retraction on the way out, cancelling the effect. Getting the value right matters: too low leaves blobs, too high leaves gaps or ringing.</p>
+							<p class="text-body-medium mb-4">Traditional PA tuning requires printing a test pattern and measuring it by eye. This plugin calibrates PA automatically by measuring extruder back-pressure directly with the bd_pressure sensor — no test prints needed.</p>
 
 							<v-divider class="mb-4" />
 
-							<div class="text-subtitle-1 mb-1"><v-icon size="small" class="mr-1" color="primary">mdi-cog-outline</v-icon>How calibration works</div>
-							<p class="text-body-2">The macro raises the nozzle to a safe Z height and makes a series of short extrusion moves: slow → fast → slow. This is repeated once per PA value across the sweep range you set. On each pass the bd_pressure sensor measures how well the pressure transients are compensated and returns five scores. The plugin plots all of these so you can see not just the winner but the shape of the whole response.</p>
-							<p class="text-body-2 mb-1">The sequence for each step is:</p>
-							<ol class="text-body-2 mb-4" style="padding-left:20px">
+							<div class="text-title-medium mb-1"><v-icon size="small" class="mr-1" color="primary">mdi-cog-outline</v-icon>How calibration works</div>
+							<p class="text-body-medium">The macro raises the nozzle to a safe Z height and makes a series of short extrusion moves: slow → fast → slow. This is repeated once per PA value across the sweep range you set. On each pass the bd_pressure sensor measures how well the pressure transients are compensated and returns five scores. The plugin plots all of these so you can see not just the winner but the shape of the whole response.</p>
+							<p class="text-body-medium mb-1">The sequence for each step is:</p>
+							<ol class="text-body-medium mb-4" style="padding-left:20px">
 								<li>Set PA to the next value in the sweep</li>
 								<li>Move slow for 15 mm (ramp-up)</li>
 								<li>Move fast for 30 mm (high-speed section)</li>
@@ -508,20 +492,20 @@
 
 							<v-divider class="mb-4" />
 
-							<div class="text-subtitle-1 mb-1"><v-icon size="small" class="mr-1" color="primary">mdi-tune</v-icon>Parameter guide</div>
-							<p class="text-body-2 mb-2">Select your hotend type to automatically set a sensible PA sweep range and enable range checking in the Analysis panel. You can adjust any value afterwards — changing PA start, step, or steps will switch the selector back to <em>Custom</em>. The Start button is disabled until a hotend type is selected.</p>
+							<div class="text-title-medium mb-1"><v-icon size="small" class="mr-1" color="primary">mdi-tune</v-icon>Parameter guide</div>
+							<p class="text-body-medium mb-2">Select your hotend type to automatically set a sensible PA sweep range and enable range checking in the Analysis panel. You can adjust any value afterwards — changing PA start, step, or steps will switch the selector back to <em>Custom</em>. The Start button is disabled until a hotend type is selected.</p>
 							<v-table density="compact" class="mb-3">
 								<thead><tr><th>Hotend type</th><th>Typical PA range</th><th>Step</th><th>Examples</th></tr></thead>
 								<tbody>
 									<tr><td><strong>Short melt zone</strong></td><td>0 – 0.10</td><td>0.002</td><td>E3D Revo (all variants), Slice Mosquito, Phaetus Dragon HF</td></tr>
-									<tr><td><strong>Standard</strong></td><td>0 – 0.25</td><td>0.005</td><td>E3D V6, Dragon ST, Rapido HF (v1/v2), Dragonfly, Bambu X1/P1/A1, Creality Spider</td></tr>
-									<tr><td><strong>High flow / long melt zone</strong></td><td>0 – 0.25</td><td>0.005</td><td>E3D Volcano, Rapido UHF, Dragon UHF, VzBot Goliath (50 mm melt zone), Mosquito Magnum+</td></tr>
+									<tr><td><strong>Standard</strong></td><td>0.02 – 0.18</td><td>0.005</td><td>E3D V6, Dragon ST, Rapido HF (v1/v2), Dragonfly, Bambu X1/P1/A1, Creality Spider</td></tr>
+									<tr><td><strong>High flow / long melt zone</strong></td><td>0.04 – 0.30</td><td>0.005</td><td>E3D Volcano, Rapido UHF, Dragon UHF, VzBot Goliath (50 mm melt zone), Mosquito Magnum+</td></tr>
 									<tr><td><strong>Bowden</strong></td><td>0.3 – 1.5</td><td>0.02</td><td>Any hotend with a Bowden tube — tube length matters more than hotend type</td></tr>
 									<tr><td><strong>Custom</strong></td><td>—</td><td>—</td><td>Manual entry, no range checking</td></tr>
 								</tbody>
 							</v-table>
-							<p class="text-body-2 mb-2">If you are unsure, use <em>Standard</em> — it covers the most common PA range and the Analysis panel will flag if the result looks unexpectedly high or low.</p>
-							<p class="text-body-2 mb-4">To avoid selecting your hotend type every session, uncomment the two lines in <code>/sys/bd_globals.g</code> and set your preset value — the plugin reads the stored value automatically on load.</p>
+							<p class="text-body-medium mb-2">If you are unsure, use <em>Standard</em> — it covers the most common PA range and the Analysis panel will flag if the result looks unexpectedly high or low.</p>
+							<p class="text-body-medium mb-4">To avoid selecting your hotend type every session, set <code>global.bd_live_hotend_preset</code> in <code>/sys/bd_user_globals.g</code> (see the top of <code>/sys/bd_globals.g</code> for an example) — the plugin reads the stored value automatically on load.</p>
 
 							<v-table density="compact" class="mb-4">
 								<thead><tr><th>Parameter</th><th>What it does</th><th>Suggested starting point</th></tr></thead>
@@ -542,29 +526,29 @@
 
 							<v-divider class="mb-4" />
 
-							<div class="text-subtitle-1 mb-2"><v-icon size="small" class="mr-1" color="primary">mdi-chart-line</v-icon>Understanding the graphs</div>
+							<div class="text-title-medium mb-2"><v-icon size="small" class="mr-1" color="primary">mdi-chart-line</v-icon>Understanding the graphs</div>
 
-							<div class="text-subtitle-2 mb-1">Graph 1 — Pressure score (res)</div>
-							<p class="text-body-2">This is the primary result. <strong>Lower is better</strong> — res measures how far from ideal the pressure profile was during that extrusion move. The algorithm inside the bd_pressure sensor computes this from the raw strain data.</p>
-							<ul class="text-body-2 mb-3" style="padding-left:20px">
+							<div class="text-title-small mb-1">Graph 1 — Pressure score (res)</div>
+							<p class="text-body-medium">This is the primary result. <strong>Lower is better</strong> — res measures how far from ideal the pressure profile was during that extrusion move. The algorithm inside the bd_pressure sensor computes this from the raw strain data.</p>
+							<ul class="text-body-medium mb-3" style="padding-left:20px">
 								<li>The <strong>red dashed vertical line</strong> marks the recommended PA value — selected using a composite score that combines res with a slope-symmetry penalty (see below).</li>
 								<li>The <strong>green shaded band</strong> covers the contiguous range of PA values around the best point whose composite score stays within 20% of the minimum. Any value in this band will perform similarly well in practice. A wide band means the printer is forgiving; a narrow band means precision matters.</li>
 								<li>The first {{ WARM_UP_SKIP }} recorded iterations are excluded from best-PA selection as a safety margin for residual transients at the very start of the sweep.</li>
 							</ul>
-							<div class="text-subtitle-2 mb-1">How the best PA is selected</div>
-							<p class="text-body-2 mb-3">The plugin uses a composite score: <code>score = res + 0.5 × |lk − rk|</code>. This adds a small penalty for slope asymmetry so that a symmetric point can edge out an asymmetric one even if the raw res is slightly higher. If the slope-weighted winner differs from the raw res minimum, the Analysis panel will tell you.</p>
+							<div class="text-title-small mb-1">How the best PA is selected</div>
+							<p class="text-body-medium mb-3">The plugin uses a composite score: <code>score = res + 0.5 × |lk − rk|</code>. This adds a small penalty for slope asymmetry so that a symmetric point can edge out an asymmetric one even if the raw res is slightly higher. If the slope-weighted winner differs from the raw res minimum, the Analysis panel will tell you.</p>
 
-							<div class="text-subtitle-2 mb-1">Graph 2 — Slopes (lk / rk)</div>
-							<p class="text-body-2">These measure the shape of the pressure transition on each side of the fast section.</p>
-							<ul class="text-body-2 mb-3" style="padding-left:20px">
+							<div class="text-title-small mb-1">Graph 2 — Slopes (lk / rk)</div>
+							<p class="text-body-medium">These measure the shape of the pressure transition on each side of the fast section.</p>
+							<ul class="text-body-medium mb-3" style="padding-left:20px">
 								<li><strong>lk</strong> (left slope) — the pressure build-up going into the fast segment. High values mean the sensor saw a sharp pressure spike.</li>
 								<li><strong>rk</strong> (right slope) — the pressure bleed-off coming out of the fast segment.</li>
 								<li>At the ideal PA value both slopes should be low and roughly equal. If they diverge significantly across the sweep, your hotend may have a flow asymmetry or temperature gradient.</li>
 							</ul>
 
-							<div class="text-subtitle-2 mb-1">Graph 3 — Signal quality (Hk / Ha)</div>
-							<p class="text-body-2">These indicate how clearly the sensor saw the pressure event.</p>
-							<ul class="text-body-2 mb-3" style="padding-left:20px">
+							<div class="text-title-small mb-1">Graph 3 — Signal quality (Hk / Ha)</div>
+							<p class="text-body-medium">These indicate how clearly the sensor saw the pressure event.</p>
+							<ul class="text-body-medium mb-3" style="padding-left:20px">
 								<li><strong>Hk</strong> — peak signal amplitude on the entry side of the move.</li>
 								<li><strong>Ha</strong> — peak signal amplitude on the exit side.</li>
 								<li>Values close to 255 mean the sensor got a clean, strong signal. Very low values (below ~30) suggest the sensor didn't register the move clearly — possibly the nozzle was too high, extruder tension was loose, or the move speed was too slow to generate a measurable pressure event.</li>
@@ -573,19 +557,19 @@
 
 							<v-divider class="mb-4" />
 
-							<div class="text-subtitle-1 mb-1"><v-icon size="small" class="mr-1" color="primary">mdi-format-list-numbered</v-icon>Recommended workflow</div>
-							<ol class="text-body-2 mb-4" style="padding-left:20px">
+							<div class="text-title-medium mb-1"><v-icon size="small" class="mr-1" color="primary">mdi-format-list-numbered</v-icon>Recommended workflow</div>
+							<ol class="text-body-medium mb-4" style="padding-left:20px">
 								<li class="mb-1"><strong>First run — wide scan.</strong> Use PA start = 0, step = 0.005, steps = 50 (covers 0–0.245). This finds roughly where the optimum is.</li>
 								<li class="mb-1"><strong>Check the Analysis panel.</strong> It will tell you whether the result is clean and trustworthy, or whether the data is too noisy to act on. Follow the suggested action — do not assume "zoom in" is always the right move.</li>
 								<li class="mb-1"><strong>If the result is noisy — repeat first.</strong> Run the same sweep again. If both runs agree on a similar PA value, that is your answer. Only zoom in once you have a consistent result from a coarser sweep.</li>
 								<li class="mb-1"><strong>If the result is clean — zoom in.</strong> Use the <em>Suggested next sweep</em> values — or click <em>Load into Live Run</em> — to refine the result with a finer step around the best value.</li>
-								<li class="mb-1"><strong>Apply.</strong> Click <em>Copy M572</em> on the result badge and paste it into your <code>config.g</code>. Or use the saved <code>/sys/pa_result.g</code> file.</li>
+								<li class="mb-1"><strong>Apply.</strong> Click <em>Copy M572</em> on the result badge and paste it into your <code>config.g</code>. Or use the saved <code>/sys/PA Calibration/pa_result.g</code> file.</li>
 								<li class="mb-1"><strong>Re-run when things change.</strong> PA is affected by nozzle temperature, filament brand, print speed, and hotend condition. Re-calibrate after significant changes.</li>
 							</ol>
 
 							<v-divider class="mb-4" />
 
-							<div class="text-subtitle-1 mb-1"><v-icon size="small" class="mr-1" color="primary">mdi-lightbulb-outline</v-icon>Analysis panel explained</div>
+							<div class="text-title-medium mb-1"><v-icon size="small" class="mr-1" color="primary">mdi-lightbulb-outline</v-icon>Analysis panel explained</div>
 							<v-table density="compact" class="mb-4">
 								<thead><tr><th>Message</th><th>What it means</th><th>Action</th></tr></thead>
 								<tbody>
@@ -602,12 +586,12 @@
 
 							<v-divider class="mb-4" />
 
-							<div class="text-subtitle-1 mb-1"><v-icon size="small" class="mr-1" color="primary">mdi-cog-outline</v-icon>Setup tab</div>
-							<p class="text-body-2 mb-4">The <strong>Setup</strong> tab gives you the same sensor configuration and diagnostics as the separate <code>/macros/bd_*.g</code> files (status, version, reboot, baud rate, trigger threshold, PA/endstop mode, trigger/ADC logging, and a UART self-test) without leaving the plugin. Firmware updates (<code>bd_uart_update.g</code>) are deliberately not included there — that's an interruption-sensitive flash operation, best run as its own macro with your full attention.</p>
+							<div class="text-title-medium mb-1"><v-icon size="small" class="mr-1" color="primary">mdi-cog-outline</v-icon>Setup tab</div>
+							<p class="text-body-medium mb-4">The <strong>Setup</strong> tab gives you the same sensor configuration and diagnostics as the separate <code>/macros/bd_*.g</code> files (status, version, reboot, baud rate, trigger threshold, PA/endstop mode, trigger/ADC logging, and a UART self-test) without leaving the plugin. Firmware updates (<code>bd_uart_update.g</code>) are deliberately not included there — that's an interruption-sensitive flash operation, best run as its own macro with your full attention.</p>
 
 							<v-divider class="mb-4" />
 
-							<div class="text-subtitle-1 mb-1"><v-icon size="small" class="mr-1" color="primary">mdi-file-document-outline</v-icon>Log files on the Duet SD card</div>
+							<div class="text-title-medium mb-1"><v-icon size="small" class="mr-1" color="primary">mdi-file-document-outline</v-icon>Log files on the Duet SD card</div>
 							<v-table density="compact" class="mb-4">
 								<thead><tr><th>File</th><th>Contents</th></tr></thead>
 								<tbody>
@@ -619,16 +603,16 @@
 
 							<v-divider class="mb-4" />
 
-							<div class="text-subtitle-1 mb-1"><v-icon size="small" class="mr-1" color="primary">mdi-chip</v-icon>Requirements</div>
-							<ul class="text-body-2 mb-4" style="padding-left:20px">
+							<div class="text-title-medium mb-1"><v-icon size="small" class="mr-1" color="primary">mdi-chip</v-icon>Requirements</div>
+							<ul class="text-body-medium mb-4" style="padding-left:20px">
 								<li>bd_pressure sensor flashed with <strong>bd_pressure-rrf firmware v2.24+</strong></li>
-								<li>RepRapFirmware <strong>3.5+</strong> (standalone Duet, no SBC required)</li>
+								<li>RepRapFirmware and DuetWebControl <strong>3.7+</strong> (standalone Duet, no SBC required)</li>
 								<li>Sensor wired to Duet UART (io0 by default) and Z-probe input</li>
 								<li>Plugin installed via DWC — the SD card files (<code>/sys/bd_globals.g</code>, <code>/sys/pa_calibrate_live.g</code>, <code>/sys/pa_calibrate.g</code>, and all <code>/macros/bd_*.g</code> files) are deployed automatically when the plugin is installed</li>
 								<li>Add <code>M98 P"/sys/bd_globals.g"</code> to <code>config.g</code> so the sensor globals are set on every boot</li>
 							</ul>
 
-							<div class="text-caption" style="opacity:0.5">bd_pressure PA Calibration plugin — <a href="https://github.com/jaysuk/bd_pressure_dwc_plugin" target="_blank">github.com/jaysuk/bd_pressure_dwc_plugin</a></div>
+							<div class="text-body-small" style="opacity:0.5">bd_pressure PA Calibration plugin — <a href="https://github.com/jaysuk/bd_pressure_dwc_plugin" target="_blank" rel="noopener">github.com/jaysuk/bd_pressure_dwc_plugin</a></div>
 
 						</v-card-text>
 					</v-tabs-window-item>
@@ -650,7 +634,7 @@
 			plugin-id="BdPressurePA"
 			title="bd_pressure PA Calibration"
 			description="Pressure Advance calibration using the bd_pressure strain-gauge sensor."
-			:model="machineStore.model"
+			:model="machineModel"
 			repo="https://github.com/jaysuk/bd_pressure_dwc_plugin"
 			:update-available="updateState?.updateAvailable ?? false"
 			:latest-version="updateState?.latestVersion"
@@ -666,23 +650,25 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, onMounted, onActivated, onBeforeUnmount, nextTick } from "vue";
+import { ref, computed, type Ref, watch, onMounted, onBeforeUnmount, nextTick } from "vue";
 import { Chart, registerables } from "chart.js";
 import { useTheme } from "vuetify";
-import { AboutDialog, HelpTip } from "dwc-plugin-runtime";
+import { AboutDialog, HelpTip, copyText } from "dwc-plugin-runtime";
 
 import { useMachineStore } from "@/stores/machine";
 
+import NumField from "./NumField.vue";
 import SensorSetupTab from "./SensorSetupTab.vue";
 
-import { PLUGIN_MANIFEST_ID, WARM_UP_SKIP, LOG_DIR, STATUS_PATH, POLL_INTERVAL_MS, DOCS_URL } from "../model/constants";
+import { PLUGIN_MANIFEST_ID, WARM_UP_SKIP, LOG_DIR, STATUS_PATH, ABORT_PATH, POLL_INTERVAL_MS, DOCS_URL } from "../model/constants";
 import { HOTEND_PRESETS, activePreset, hotendPresetItems, type HotendPreset } from "../model/presets";
 import { parseStatus, parseLogRows, parseCSV, type LogRow, type LogMeta } from "../model/parse";
 import {
 	findBest, goodBoundsFor, paDecimalsFor, analyseData, buildChartData,
 	type AnalysisResult,
 } from "../model/analysis";
-import { buildM572, buildStartCommands, buildStopCommand, buildStatusClearCommand, buildRunCommand } from "../model/gcode";
+import { httpMacroActive, isActiveState, isJobActive, toolExtruder } from "../model/live";
+import { buildM572, buildStartCommands, buildStopCommand, buildStatusClearCommand, buildRunCommand, gcodeError } from "../model/gcode";
 import {
 	updateState, checking, applying, pendingReload,
 	runUpdateCheck, applyUpdateNow, updateChecksEnabled, setUpdateChecksEnabled,
@@ -716,6 +702,7 @@ const params = ref({
 
 // Live run
 const isRunning       = ref(false);
+const stopping        = ref(false);
 const liveRows        = ref<LogRow[]>([]);
 const liveStatus      = ref<ReturnType<typeof parseStatus>>({});
 const pollTimer       = ref<ReturnType<typeof setInterval> | null>(null);
@@ -757,7 +744,7 @@ let chartH:          Chart | null = null;
 // ── Computed ──────────────────────────────────────────────────────────────────
 const pluginVersion = computed(() => {
 	const plugins = (machineStore.model as { plugins?: Map<string, { version?: string }> }).plugins;
-	return plugins?.get(PLUGIN_MANIFEST_ID)?.version ?? "2.0.0";
+	return plugins?.get(PLUGIN_MANIFEST_ID)?.version ?? "?";
 });
 const presetItems   = computed(() => hotendPresetItems());
 const currentPreset = computed(() => activePreset(hotendPreset.value));
@@ -772,6 +759,11 @@ const liveProgress = computed(() => {
 	return Math.round(((s.step ?? 0) / s.steps) * 100);
 });
 const liveBest = computed(() => findBest(liveRows.value));
+const liveExtruder = computed(() => toolExtruder(machineStore.model, params.value.tool));
+const machineModel = computed(() => machineStore.model);
+/** The macro clears old abort requests as it starts, so one sent before its first status update would be lost. */
+const canAbort     = computed(() => isRunning.value && isActiveState(liveStatus.value) && liveStatus.value.state !== "starting");
+const jobActive    = computed(() => isJobActive(machineStore.model));
 const hasMetadata   = computed(() => Object.keys(meta.value).length > 0);
 const logExtruderIndex = computed(() => {
 	const e = parseInt(meta.value.extruder ?? "");
@@ -791,29 +783,29 @@ watch(hotendPreset, (id) => {
 	params.value.pa_step  = p.pa_step;
 	params.value.steps    = p.steps;
 });
-watch(modelGlobal, () => {
-	if (hotendPreset.value !== "unknown") return;
-	readStoredPreset();
-});
+// The global can turn up after mount, while the object model is still loading
+watch(() => modelGlobal.value?.get?.("bd_live_hotend_preset"), () => { readStoredPreset(); });
 watch(isDark, () => { applyTheme(); });
 
 // ── Lifecycle ─────────────────────────────────────────────────────────────────
 onMounted(() => {
 	readStoredPreset();
 	void listLogFiles();
+	void resumeIfRunning();
 });
-onActivated(() => {
-	readStoredPreset();
-	void listLogFiles();
-});
+// After a page reload the object model only arrives later
+watch(() => httpMacroActive(machineStore.model) !== null, () => { void resumeIfRunning(); }, { once: true });
 onBeforeUnmount(() => {
+	unmounted = true;
 	stopPolling();
 	destroyAllCharts();
 });
 
 // ── Methods ───────────────────────────────────────────────────────────────────
 
+/** Pre-select the stored hotend type, but never over a choice already made on this page. */
 function readStoredPreset(): void {
+	if (hotendPreset.value !== "unknown") return;
 	try {
 		const globals = modelGlobal.value;
 		const stored = globals instanceof Map ? globals.get("bd_live_hotend_preset") : null;
@@ -825,37 +817,86 @@ function readStoredPreset(): void {
 
 // ── Live run ─────────────────────────────────────────────────────────────────
 
-async function startCalibration(): Promise<void> {
+let unmounted = false;
+let polling   = false;
+/** Consecutive polls that found no macro running although the status file says the run is still going. */
+let idlePolls = 0;
+const MAX_IDLE_POLLS = 3;
+
+function beginLiveRun(): void {
 	error.value = "";
 	liveRows.value = [];
-	liveStatus.value = {};
 	currentLogPath.value = null;
 	destroyLiveCharts();
-	activeTab.value = "live";
+	stopping.value = false;
+	idlePolls = 0;
 	isRunning.value = true;
 	lastRunPreset.value = currentPreset.value;
+}
+
+/** End the run in the UI. `message` is shown as an error if given. */
+function endLiveRun(message = ""): void {
+	stopPolling();
+	isRunning.value = false;
+	stopping.value = false;
+	if (message) error.value = message;
+}
+
+async function startCalibration(): Promise<void> {
+	if (isRunning.value || jobActive.value) return;
+	beginLiveRun();
+	liveStatus.value = {};
+	activeTab.value = "live";
 	try {
-		const cmds = buildStartCommands(params.value, hotendPreset.value);
-		for (const cmd of cmds) {
-			await sendGCode(cmd);
+		for (const cmd of [...buildStartCommands(params.value, hotendPreset.value), buildStatusClearCommand()]) {
+			const problem = gcodeError(await sendGCode(cmd));
+			if (problem) {
+				throw new Error(`${problem}. Check that config.g runs M98 P"/sys/bd_globals.g", then reboot the Duet.`);
+			}
 		}
-		await sendGCode(buildStatusClearCommand());
-		await sendGCode(buildRunCommand());
-		startPolling();
+		// Don't wait for the reply: the macro runs for minutes, and in SBC mode the reply only comes at the end
+		await sendGCode(buildRunCommand(), true);
+		if (!unmounted) startPolling();
 	} catch (e: unknown) {
-		error.value = `Failed to start: ${(e as Error).message || e}`;
-		isRunning.value = false;
+		endLiveRun(`Failed to start: ${(e as Error).message || e}`);
+		liveStatus.value = {};
 	}
 }
 
+/** Pick a run back up after navigating away and back; it carries on without the page. */
+async function resumeIfRunning(): Promise<void> {
+	if (isRunning.value || httpMacroActive(machineStore.model) !== true) return;
+	try {
+		const status = parseStatus(await downloadFile(STATUS_PATH));
+		if (unmounted || isRunning.value || !isActiveState(status)) return;
+		const tool = modelGlobal.value?.get?.("bd_live_tool");
+		if (typeof tool === "number") params.value.tool = tool;
+		beginLiveRun();
+		liveStatus.value = status;
+		startPolling();
+	} catch (_) { /* no status file: nothing to resume */ }
+}
+
+/**
+ * The macro occupies DWC's G-code channel, so a queued command can't stop it. Instead it checks for this file
+ * before each pass, and M108 (which RRF handles immediately) ends the heating wait. The macro then cleans up
+ * and writes state=aborted, which the poll picks up.
+ */
 async function stopCalibration(): Promise<void> {
-	try { await sendGCode(buildStopCommand()); } catch (_) {}
-	stopPolling();
-	isRunning.value = false;
-	liveStatus.value = { ...liveStatus.value, state: "aborted" };
+	stopping.value = true;
+	try {
+		await (machineStore as unknown as {
+			upload: (file: { filename: string; content: Blob }, a: boolean, b: boolean, c: boolean) => Promise<void>;
+		}).upload({ filename: ABORT_PATH, content: new Blob(["abort"]) }, false, false, false);
+		await sendGCode(buildStopCommand(), true);
+	} catch (e: unknown) {
+		stopping.value = false;
+		error.value = `Could not send the abort request, use the emergency stop if needed. (${(e as Error).message || e})`;
+	}
 }
 
 function startPolling(): void {
+	stopPolling();
 	pollTimer.value = setInterval(() => { void pollStatus(); }, POLL_INTERVAL_MS);
 }
 function stopPolling(): void {
@@ -863,24 +904,39 @@ function stopPolling(): void {
 }
 
 async function pollStatus(): Promise<void> {
+	if (polling) return;
+	polling = true;
 	try {
-		const text = await downloadFile(STATUS_PATH);
-		const status = parseStatus(text);
-		if (status.log) currentLogPath.value = status.log as string;
-		liveStatus.value = status;
-		if (status.state === "done") {
-			stopPolling();
-			isRunning.value = false;
-			await pollLog();
-			setTimeout(async () => {
-				await loadFromDuet(currentLogPath.value, lastRunPreset.value);
-				await listLogFiles();
-			}, 1500);
-			return;
+		try {
+			const status = parseStatus(await downloadFile(STATUS_PATH));
+			// The file can be read while the macro is rewriting it; keep the last good status then
+			if (status.state) {
+				if (status.log) currentLogPath.value = status.log;
+				liveStatus.value = status;
+			}
+		} catch (_) { /* transient read failure: try again on the next poll */ }
+		if (!isRunning.value || unmounted) return;
+
+		const state = liveStatus.value.state;
+		if (state === "running" || state === "done" || state === "aborted") await pollLog();
+		if (state === "done") {
+			endLiveRun();
+			await loadFromDuet(currentLogPath.value, lastRunPreset.value);
+			await listLogFiles();
+		} else if (state === "aborted") {
+			endLiveRun();
+			await listLogFiles();
+		} else if (state === "error") {
+			endLiveRun(`Calibration stopped: ${liveStatus.value.msg ?? "unknown error"}`);
+		} else {
+			idlePolls = httpMacroActive(machineStore.model) === false ? idlePolls + 1 : 0;
+			if (idlePolls >= MAX_IDLE_POLLS) {
+				liveStatus.value = { ...liveStatus.value, state: "error" };
+				endLiveRun("The calibration macro stopped unexpectedly. Check the console, and check that the heater is off.");
+			}
 		}
-	} catch (_) {}
-	if (liveStatus.value.state === "running" || liveStatus.value.state === "done") {
-		await pollLog();
+	} finally {
+		polling = false;
 	}
 }
 
@@ -900,14 +956,19 @@ async function pollLog(): Promise<void> {
 function copyLiveM572(): void {
 	const lb = liveBest.value;
 	if (!lb) return;
-	navigator.clipboard.writeText(buildM572(0, lb.pa, livePaDecimals.value))
-		.then(() => { copiedLive.value = true; });
+	void copy(buildM572(liveExtruder.value, lb.pa, livePaDecimals.value), copiedLive);
 }
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
-function sendGCode(cmd: string): Promise<unknown> {
-	return (machineStore as unknown as { sendCode: (c: string, a: boolean, b: boolean) => Promise<unknown> }).sendCode(cmd, false, false);
+function sendGCode(cmd: string, noWait = false): Promise<unknown> {
+	return (machineStore as unknown as { sendCode: (c: string, a: boolean, b: boolean, n: boolean) => Promise<unknown> }).sendCode(cmd, false, false, noWait);
+}
+
+/** Copy via the runtime helper: navigator.clipboard doesn't exist on a Duet served over plain HTTP. */
+async function copy(text: string, done: Ref<boolean>): Promise<void> {
+	if (await copyText(text)) done.value = true;
+	else window.prompt("Copy this:", text);
 }
 
 function downloadFile(path: string): Promise<string> {
@@ -999,18 +1060,18 @@ function applyNextSweep(): void {
 	params.value.pa_start = p.pa_start;
 	params.value.pa_step  = p.pa_step;
 	params.value.steps    = p.steps;
+	hotendPreset.value    = "custom";
 	activeTab.value = "live";
 }
 
 function copyM572(): void {
 	const b = best.value;
 	if (!b) return;
-	navigator.clipboard.writeText(buildM572(logExtruderIndex.value, b.pa, logPaDecimals.value))
-		.then(() => { copied.value = true; });
+	void copy(buildM572(logExtruderIndex.value, b.pa, logPaDecimals.value), copied);
 }
 function copyNextSweep(): void {
 	if (!analysis.value.nextSweep) return;
-	navigator.clipboard.writeText(analysis.value.nextSweep.code).then(() => { copiedSweep.value = true; });
+	void copy(analysis.value.nextSweep.code, copiedSweep);
 }
 function clearData(): void {
 	destroyLogCharts();

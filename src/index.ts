@@ -12,7 +12,7 @@ import { clearAnnouncedUpdate, installErrorCapture } from "dwc-plugin-runtime";
 import PaCalibrationPage from "./components/PaCalibrationPage.vue";
 import BdPressureWidget from "./components/BdPressureWidget.vue";
 import { EMBEDDABLE_ID, PLUGIN_ID, PLUGIN_MANIFEST_ID, ROUTE_PATH } from "./model/constants";
-import { runUpdateCheck } from "./model/updateCheck";
+import { runUpdateCheck, stopUpdateChecks } from "./model/updateCheck";
 import en from "./i18n/en.json";
 
 registerPluginMessages(PLUGIN_ID, { en });
@@ -40,10 +40,12 @@ registerEmbeddableComponent({
 
 const uninstallErrorCapture = installErrorCapture();
 
-setTimeout(() => { void runUpdateCheck({ notify: true }); }, 4000);
+const updateTimer = setTimeout(() => { void runUpdateCheck({ notify: true }); }, 4000);
 
 function onPluginUnloaded(id: string): void {
 	if (id === PLUGIN_MANIFEST_ID) {
+		clearTimeout(updateTimer);
+		stopUpdateChecks();
 		unregisterRoute(ROUTE_PATH);
 		unregisterEmbeddableComponent(EMBEDDABLE_ID);
 		clearAnnouncedUpdate(PLUGIN_MANIFEST_ID);

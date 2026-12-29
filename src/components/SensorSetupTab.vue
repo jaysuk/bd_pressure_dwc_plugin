@@ -17,7 +17,7 @@
 
 <template>
 	<v-card-text class="pt-2">
-		<div class="text-body-2 mb-4" style="opacity:0.7; max-width:640px">
+		<div class="text-body-medium mb-4" style="opacity:0.7; max-width:640px">
 			Sensor configuration and diagnostics — a native equivalent of the separate <code>/macros/bd_*.g</code>
 			files, so day-to-day sensor setup doesn't need a trip to the Macros panel.
 		</div>
@@ -37,9 +37,9 @@
 				<HelpTip class="ml-1" text="Reads firmware version, current mode, and trigger threshold directly from the sensor (ver;/mode;/Q;). Trigger and ADC-output logging state can't be read back this way — use Status for those." />
 			</div>
 			<div v-if="info" class="mb-3">
-				<v-chip size="small" class="info-chip" color="blue-grey-darken-2"><v-icon start size="x-small">mdi-chip</v-icon>v{{ info.versionMajor }}.{{ info.versionMinor }}</v-chip>
-				<v-chip size="small" class="info-chip" :color="info.mode === 'pa' ? 'teal-darken-2' : 'deep-purple-darken-2'"><v-icon start size="x-small">mdi-sine-wave</v-icon>mode: {{ info.mode }}</v-chip>
-				<v-chip size="small" class="info-chip" color="orange-darken-3"><v-icon start size="x-small">mdi-gauge</v-icon>threshold: {{ info.threshold }}</v-chip>
+				<v-chip variant="flat" size="small" class="info-chip" color="blue-grey-darken-2"><v-icon start size="x-small">mdi-chip</v-icon>v{{ info.versionMajor }}.{{ info.versionMinor }}</v-chip>
+				<v-chip variant="flat" size="small" class="info-chip" :color="info.mode === 'pa' ? 'teal-darken-2' : 'deep-purple-darken-2'"><v-icon start size="x-small">mdi-sine-wave</v-icon>mode: {{ info.mode }}</v-chip>
+				<v-chip variant="flat" size="small" class="info-chip" color="orange-darken-3"><v-icon start size="x-small">mdi-gauge</v-icon>threshold: {{ info.threshold }}</v-chip>
 			</div>
 
 			<v-btn size="small" variant="outlined" class="mr-2 mb-2" @click="sendStatus">
@@ -68,7 +68,7 @@
 					class="mr-2"
 				/>
 				<v-btn size="small" variant="outlined" :disabled="!canChangeBaud" @click="baudDialog = true">Set</v-btn>
-				<HelpTip class="ml-1" :text="`Current: ${bdBaud} baud (from global.bd_baud). Changing this switches the sensor's UART rate and reboots it — the Duet's port is re-pointed at the new rate automatically, but bd_globals.g must still be edited by hand for the new rate to survive a Duet reboot.`" />
+				<HelpTip class="ml-1" :text="`Current: ${bdBaud} baud (from global.bd_baud). Changing this switches the sensor's UART rate and reboots it — the Duet's port is re-pointed at the new rate automatically, but the new rate must also be set in /sys/bd_user_globals.g to survive a Duet reboot.`" />
 			</div>
 
 			<div class="mb-3">
@@ -94,10 +94,10 @@
 			<div class="setup-section-title">Diagnostics</div>
 
 			<div class="mb-3">
-				<div class="text-caption mb-1" style="opacity:0.7">Trigger logging (console)</div>
+				<div class="text-body-small mb-1" style="opacity:0.7">Trigger logging (console)</div>
 				<v-btn size="small" variant="outlined" class="mr-2 mb-1" @click="fireAndForget(buildTriggerLoggingCommand(bdUart, true), 'Trigger logging enabled')">On</v-btn>
 				<v-btn size="small" variant="outlined" class="mr-2 mb-1" @click="fireAndForget(buildTriggerLoggingCommand(bdUart, false), 'Trigger logging disabled')">Off</v-btn>
-				<div class="text-caption mb-2" style="opacity:0.7">ADC output (console)</div>
+				<div class="text-body-small mb-2" style="opacity:0.7">ADC output (console)</div>
 				<v-btn size="small" variant="outlined" class="mr-2 mb-1" @click="fireAndForget(buildAdcOutputCommand(bdUart, true), 'ADC output enabled')">On</v-btn>
 				<v-btn size="small" variant="outlined" class="mr-2 mb-1" @click="fireAndForget(buildAdcOutputCommand(bdUart, false), 'ADC output disabled')">Off</v-btn>
 				<HelpTip text="Trigger logging prints probe trigger/release events to the DWC console. ADC output streams raw values continuously — disable before probing or PA calibration. Neither state can be read back, and both reset to off on sensor reboot; use Status to check the current state." />
@@ -110,11 +110,11 @@
 				<HelpTip class="ml-1" text="Confirms the Duet can talk to the sensor: reads firmware version, reads the mode byte (expects endstop), switches to PA mode, reads the mode byte again (expects pa), then restores endstop mode." />
 			</div>
 			<div v-if="uartTestResult" class="mt-1">
-				<v-chip size="small" class="info-chip" color="blue-grey-darken-2"><v-icon start size="x-small">mdi-chip</v-icon>v{{ uartTestResult.versionMajor }}.{{ uartTestResult.versionMinor }}</v-chip>
-				<v-chip size="small" class="info-chip" :color="uartTestResult.modeBeforeOk ? 'success' : 'error'">
+				<v-chip variant="flat" size="small" class="info-chip" color="blue-grey-darken-2"><v-icon start size="x-small">mdi-chip</v-icon>v{{ uartTestResult.versionMajor }}.{{ uartTestResult.versionMinor }}</v-chip>
+				<v-chip variant="flat" size="small" class="info-chip" :color="uartTestResult.modeBeforeOk ? 'success' : 'error'">
 					<v-icon start size="x-small">{{ uartTestResult.modeBeforeOk ? "mdi-check" : "mdi-close" }}</v-icon>mode before c; {{ uartTestResult.modeBeforeOk ? "endstop ✓" : "unexpected" }}
 				</v-chip>
-				<v-chip size="small" class="info-chip" :color="uartTestResult.modeAfterOk ? 'success' : 'error'">
+				<v-chip variant="flat" size="small" class="info-chip" :color="uartTestResult.modeAfterOk ? 'success' : 'error'">
 					<v-icon start size="x-small">{{ uartTestResult.modeAfterOk ? "mdi-check" : "mdi-close" }}</v-icon>mode after c; {{ uartTestResult.modeAfterOk ? "pa ✓" : "unexpected ✗" }}
 				</v-chip>
 			</div>
@@ -146,8 +146,9 @@
 					Current: <strong>{{ bdBaud }}</strong> baud. New: <strong>{{ selectedBaud }}</strong> baud.
 					The sensor will save this to flash and reboot; the Duet's port is switched to match automatically.
 					<br><br>
-					<strong>Remember to also update <code>bd_baud</code> in <code>/sys/bd_globals.g</code></strong> —
-					otherwise this reverts the next time the Duet reboots.
+					<strong>Remember to also set <code>global.bd_baud</code> in <code>/sys/bd_user_globals.g</code></strong>
+					(create the file if needed; <code>/sys/bd_globals.g</code> has an example) — otherwise the Duet goes back
+					to the old rate at its next reboot and can't talk to the sensor.
 				</v-card-text>
 				<v-card-actions>
 					<v-spacer />
@@ -168,12 +169,12 @@
 						variant="outlined" density="compact"
 						label="Threshold (1–99)"
 					/>
-					<div class="text-caption" style="opacity:0.7">Higher = less sensitive, lower = more sensitive.</div>
+					<div class="text-body-small" style="opacity:0.7">Higher = less sensitive, lower = more sensitive.</div>
 				</v-card-text>
 				<v-card-actions>
 					<v-spacer />
 					<v-btn variant="text" @click="thresholdDialog = false">Cancel</v-btn>
-					<v-btn color="primary" variant="flat" :loading="thresholdSaving" @click="confirmThreshold">Set</v-btn>
+					<v-btn color="primary" variant="flat" :disabled="!thresholdValid" :loading="thresholdSaving" @click="confirmThreshold">Set</v-btn>
 				</v-card-actions>
 			</v-card>
 		</v-dialog>
@@ -188,13 +189,15 @@ import { useMachineStore } from "@/stores/machine";
 
 import {
 	BAUD_TABLE,
-	buildDeviceModeCommand, buildRawModeCommand,
+	buildRawModeCommand,
 	buildStatusCommand, buildRebootCommand, buildPaModeCommand, buildEndstopModeCommand,
 	buildTriggerLoggingCommand, buildAdcOutputCommand, buildThresholdSetCommand,
 	buildBaudChangeCommand, buildSetStoredBaudCommand,
 	buildSensorInfoReadCommand, parseSensorInfoReply, type SensorInfo,
 	buildUartTestCommand, parseUartTestReply, type UartTestResult,
 } from "../model/sensorCommands";
+import { gcodeError } from "../model/gcode";
+import { httpMacroActive } from "../model/live";
 
 const machineStore = useMachineStore();
 
@@ -233,6 +236,7 @@ const baudChanging  = ref(false);
 const thresholdDialog = ref(false);
 const thresholdValue  = ref(4);
 const thresholdSaving = ref(false);
+const thresholdValid  = computed(() => Number.isInteger(thresholdValue.value) && thresholdValue.value >= 1 && thresholdValue.value <= 99);
 
 const uartTestRunning = ref(false);
 const uartTestResult  = ref<UartTestResult | null>(null);
@@ -242,36 +246,36 @@ function notify(message: string): void {
 	actionDone.value = true;
 }
 
-function sendGCode(cmd: string): Promise<string> {
-	return (machineStore as unknown as { sendCode: (c: string, a: boolean, b: boolean) => Promise<string> }).sendCode(cmd, false, false);
+/**
+ * Send a code and return its reply. RRF reports failures in the reply text rather than by rejecting, so
+ * those are turned into exceptions here. Nothing is sent while a macro (e.g. a calibration run) occupies
+ * DWC's channel: it would only be queued and then run unexpectedly afterwards.
+ */
+async function sendGCode(cmd: string): Promise<string> {
+	if (httpMacroActive(machineStore.model) === true) {
+		throw new Error("a macro is still running, try again when it has finished");
+	}
+	const reply = await (machineStore as unknown as {
+		sendCode: (c: string, a: boolean, b: boolean) => Promise<string>;
+	}).sendCode(cmd, false, false);
+	const problem = gcodeError(reply);
+	if (problem) throw new Error(problem);
+	return reply ?? "";
 }
 
-/** Fire-and-forget trigger commands with no capturable reply — send, then report success/failure. */
+/** Commands whose effect can't be read back: send, then report whether RRF accepted them. */
 function fireAndForget(cmd: string, successMessage: string): void {
+	setupError.value = "";
 	sendGCode(cmd)
 		.then(() => { notify(successMessage); })
 		.catch((e: unknown) => { setupError.value = `Command failed: ${(e as Error).message || e}`; });
-}
-
-/**
- * Runs `fn` with the aux port switched into device mode, always switching it back to raw mode
- * afterwards — even if `fn` throws — so a failed read can't strand the port in device mode
- * (the macros this is based on don't guard against that).
- */
-async function withDeviceMode<T>(fn: () => Promise<T>): Promise<T> {
-	await sendGCode(buildDeviceModeCommand(bdPort.value, bdBaud.value));
-	try {
-		return await fn();
-	} finally {
-		await sendGCode(buildRawModeCommand(bdPort.value, bdBaud.value));
-	}
 }
 
 async function refreshInfo(): Promise<void> {
 	setupError.value = "";
 	infoLoading.value = true;
 	try {
-		const reply = await withDeviceMode(() => sendGCode(buildSensorInfoReadCommand(bdPort.value)));
+		const reply = await sendGCode(buildSensorInfoReadCommand());
 		const parsed = parseSensorInfoReply(reply);
 		if (!parsed) { setupError.value = "Could not read sensor info — unexpected reply."; return; }
 		info.value = parsed;
@@ -321,7 +325,7 @@ async function confirmBaudChange(): Promise<void> {
 		await sendGCode("G4 P1500");
 		await sendGCode(buildSetStoredBaudCommand(selectedBaud.value));
 		baudDialog.value = false;
-		notify(`Baud rate set to ${selectedBaud.value} — remember to update bd_globals.g`);
+		notify(`Baud rate set to ${selectedBaud.value} — remember to set it in bd_user_globals.g too`);
 	} catch (e: unknown) {
 		setupError.value = `Failed to change baud rate: ${(e as Error).message || e}`;
 	} finally {
@@ -336,11 +340,12 @@ async function openThresholdDialog(): Promise<void> {
 }
 
 async function confirmThreshold(): Promise<void> {
+	if (!thresholdValid.value) return;
 	thresholdSaving.value = true;
 	try {
 		await sendGCode(buildThresholdSetCommand(bdUart.value, thresholdValue.value));
 		thresholdDialog.value = false;
-		notify(`Threshold set to ${Math.min(99, Math.max(1, Math.floor(thresholdValue.value)))}`);
+		notify(`Threshold set to ${thresholdValue.value}`);
 		await refreshInfo();
 	} catch (e: unknown) {
 		setupError.value = `Failed to set threshold: ${(e as Error).message || e}`;
@@ -354,7 +359,7 @@ async function runUartTest(): Promise<void> {
 	uartTestRunning.value = true;
 	uartTestResult.value = null;
 	try {
-		const reply = await withDeviceMode(() => sendGCode(buildUartTestCommand(bdPort.value)));
+		const reply = await sendGCode(buildUartTestCommand());
 		const parsed = parseUartTestReply(reply);
 		if (!parsed) { setupError.value = "UART test failed — unexpected reply."; return; }
 		uartTestResult.value = parsed;

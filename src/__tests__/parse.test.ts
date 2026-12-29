@@ -36,10 +36,15 @@ describe("parseStatus", () => {
 		expect(s.warmup).toBe(3);
 	});
 
-	it("handles a log path with equals in it gracefully", () => {
-		const s = parseStatus("state=done log=0:/sys/PA Calibration/pa_20250101_120000.csv");
-		expect(s.state).toBe("done");
-		expect(typeof s.log).toBe("string");
+	it("keeps the whole log path, which contains a space", () => {
+		const s = parseStatus("state=running step=2 steps=50 log=0:/sys/PA Calibration/pa_20250101_120000.csv\n");
+		expect(s.state).toBe("running");
+		expect(s.step).toBe(2);
+		expect(s.log).toBe("0:/sys/PA Calibration/pa_20250101_120000.csv");
+	});
+
+	it("keeps the whole error message", () => {
+		expect(parseStatus("state=error msg=tool 3 does not exist")).toEqual({ state: "error", msg: "tool 3 does not exist" });
 	});
 });
 
@@ -72,6 +77,10 @@ describe("parseLogRows", () => {
 		const rows = parseLogRows(text);
 		expect(rows).toHaveLength(1);
 		expect(rows[0].iter).toBe(1);
+	});
+
+	it("drops a last line that is still being written", () => {
+		expect(parseLogRows("iter,pa,res,lk,rk,Hk,Ha\n0,0.000,90,5,4,220,218\n1,0.005,80,4,3,221,")).toHaveLength(1);
 	});
 
 	it("returns empty array for empty text", () => {

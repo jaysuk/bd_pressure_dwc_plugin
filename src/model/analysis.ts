@@ -146,14 +146,16 @@ export function analyseData(
 	const firstScore = active[0] ? active[0].res : best.res;
 	const lowEndCutOff = best.pa - paMin < paMax - best.pa;
 	const firstClearlyWorse = firstScore > best.res * 1.5;
-	const edgeWarning = edgeFrac < 0.15 && !(lowEndCutOff && firstClearlyWorse);
+	// PA cannot go below 0, so a sweep that already started there has no lower range left to try
+	const startsAtZero = lowEndCutOff && rows[0].pa <= 0;
+	const edgeWarning = edgeFrac < 0.15 && !startsAtZero && !(lowEndCutOff && firstClearlyWorse);
 	if (edgeWarning) {
 		const dir = lowEndCutOff ? "lower" : "higher";
 		items.push({
 			icon: "mdi-alert-circle-outline", color: "orange",
 			text: `Best PA (${best.pa.toFixed(actualDp)}) is near the sweep edge — the true optimum may be ${dir}. Shift the range before zooming in.`,
 		});
-	} else if (edgeFrac < 0.25 && !(lowEndCutOff && firstClearlyWorse)) {
+	} else if (edgeFrac < 0.25 && !startsAtZero && !(lowEndCutOff && firstClearlyWorse)) {
 		items.push({
 			icon: "mdi-information-outline", color: "yellow",
 			text: `Best PA (${best.pa.toFixed(actualDp)}) is close to one edge — consider a follow-up centred on this value.`,
@@ -230,14 +232,13 @@ export function analyseData(
 		} else if (noisy) {
 			nextSweep = {
 				reason: "The sweep was noisy. Repeat with the same settings to confirm the result — if the recommended PA is consistent across two runs, use it.",
-				code:   `pa_start = ${paMin.toFixed(actualDp)}\npa_step  = ${step}\nsteps    = ${active.length}  ; same range`,
-				params: { pa_start: paMin, pa_step: step, steps: active.length },
+				code:   `pa_start = ${rows[0].pa.toFixed(actualDp)}\npa_step  = ${step}\nsteps    = ${rows.length}  ; same range`,
+				params: { pa_start: rows[0].pa, pa_step: step, steps: rows.length },
 			};
 		} else if (edgeWarning) {
-			const dir = best.pa - paMin < paMax - best.pa ? -1 : 1;
-			const ss  = parseFloat(Math.max(0, best.pa + dir * paRange * 0.4).toPrecision(actualDp));
-			const se  = parseFloat((ss + paRange).toPrecision(actualDp));
-			const sn  = Math.round(paRange / step);
+			const sn  = rows.length;
+			const ss  = parseFloat(Math.max(0, best.pa - ((sn - 1) * step) / 2).toFixed(actualDp));
+			const se  = ss + (sn - 1) * step;
 			nextSweep = {
 				reason: "Shift the sweep range to centre the minimum.",
 				code:   `pa_start = ${ss}\npa_step  = ${step}\nsteps    = ${sn}  ; covers ${ss.toFixed(actualDp)}–${se.toFixed(actualDp)}`,

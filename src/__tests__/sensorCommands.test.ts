@@ -1,7 +1,8 @@
+import { existsSync } from "node:fs";
 import { describe, it, expect } from "vitest";
 import {
 	BAUD_TABLE,
-	buildDeviceModeCommand, buildRawModeCommand,
+	buildRawModeCommand,
 	buildStatusCommand, buildRebootCommand, buildPaModeCommand, buildEndstopModeCommand,
 	buildTriggerLoggingCommand, buildAdcOutputCommand, buildThresholdSetCommand,
 	buildBaudChangeCommand, buildSetStoredBaudCommand,
@@ -11,10 +12,7 @@ import {
 
 // ── mode switches ─────────────────────────────────────────────────────────────
 
-describe("buildDeviceModeCommand / buildRawModeCommand", () => {
-	it("switches to device mode (S7) with the given port and baud", () => {
-		expect(buildDeviceModeCommand(1, 115200)).toBe("M575 P1 S7 B115200");
-	});
+describe("buildRawModeCommand", () => {
 	it("switches back to raw mode (S2) with the given port and baud", () => {
 		expect(buildRawModeCommand(1, 115200)).toBe("M575 P1 S2 B115200");
 	});
@@ -76,12 +74,9 @@ describe("baud change", () => {
 // ── sensor info read ──────────────────────────────────────────────────────────
 
 describe("buildSensorInfoReadCommand / parseSensorInfoReply", () => {
-	it("builds a device-mode read sequence ending in an echo", () => {
-		const cmd = buildSensorInfoReadCommand(1);
-		expect(cmd).toContain('M260.2 P1 S"ver;"');
-		expect(cmd).toContain('M260.2 P1 S"mode;"');
-		expect(cmd).toContain('M260.2 P1 S"Q;"');
-		expect(cmd.trim().split("\n").pop()).toContain("echo");
+	it("runs a macro that ships with the plugin", () => {
+		expect(buildSensorInfoReadCommand()).toBe('M98 P"0:/sys/bd_sensor_info.g"');
+		expect(existsSync("sd/sys/bd_sensor_info.g")).toBe(true);
 	});
 
 	it("parses a well-formed reply", () => {
@@ -107,14 +102,9 @@ describe("buildSensorInfoReadCommand / parseSensorInfoReply", () => {
 // ── UART self-test ────────────────────────────────────────────────────────────
 
 describe("buildUartTestCommand / parseUartTestReply", () => {
-	it("builds the ver;/mode;/c;/mode;/e; sequence ending in an echo", () => {
-		const cmd = buildUartTestCommand(1);
-		const lines = cmd.split("\n");
-		expect(lines.filter((l) => l.includes('S"ver;"')).length).toBe(1);
-		expect(lines.filter((l) => l.includes('S"mode;"')).length).toBe(2);
-		expect(lines.filter((l) => l.includes('S"c;"')).length).toBe(1);
-		expect(lines.filter((l) => l.includes('S"e;"')).length).toBe(1);
-		expect(lines[lines.length - 1]).toContain("echo");
+	it("runs a macro that ships with the plugin", () => {
+		expect(buildUartTestCommand()).toBe('M98 P"0:/sys/bd_sensor_test.g"');
+		expect(existsSync("sd/sys/bd_sensor_test.g")).toBe(true);
 	});
 
 	it("reports pass when mode goes endstop -> pa across c;", () => {

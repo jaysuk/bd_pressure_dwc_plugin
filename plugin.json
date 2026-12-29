@@ -4,6 +4,7 @@
 	"author": "jaysuk",
 	"version": "2.1.0",
 	"dwcVersion": "auto-major",
+	"rrfVersion": "3.7",
 	"license": "GPL-3.0-or-later",
 	"homepage": "https://github.com/jaysuk/bd_pressure_dwc_plugin",
 	"tags": ["pressure-advance", "calibration", "bd_pressure", "extruder"]

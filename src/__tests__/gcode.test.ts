@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { buildM572, buildStartCommands, buildStopCommand, buildStatusClearCommand, buildRunCommand } from "../model/gcode";
+import { buildM572, buildStartCommands, buildStopCommand, buildStatusClearCommand, buildRunCommand, gcodeError } from "../model/gcode";
 import type { CalibParams } from "../model/gcode";
 
 const DEFAULT_PARAMS: CalibParams = {
@@ -92,6 +92,19 @@ describe("buildStartCommands", () => {
 describe("buildStopCommand", () => {
 	it("returns M108", () => {
 		expect(buildStopCommand()).toBe("M108");
+	});
+});
+
+// ── gcodeError ────────────────────────────────────────────────────────────────
+
+describe("gcodeError", () => {
+	it("finds RRF errors in a reply", () => {
+		expect(gcodeError("Error: unknown global variable 'bd_live_tool'")).toBe("unknown global variable 'bd_live_tool'");
+	});
+	it("ignores normal and empty replies", () => {
+		expect(gcodeError("")).toBeNull();
+		expect(gcodeError("bd_pressure: heating nozzle...")).toBeNull();
+		expect(gcodeError(undefined)).toBeNull();
 	});
 });
 

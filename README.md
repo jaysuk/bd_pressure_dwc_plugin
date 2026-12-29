@@ -34,8 +34,10 @@ This plugin only works with the **RRF fork of bd_pressure firmware** — the sen
 |---|---|
 | bd_pressure sensor | Any hardware revision |
 | bd_pressure RRF firmware | v2.24 |
-| RepRapFirmware | 3.5 (standalone Duet, no SBC required) |
-| DuetWebControl | 3.5 |
+| RepRapFirmware | 3.7 (standalone Duet, no SBC required) |
+| DuetWebControl | 3.7 |
+
+Tested against the 3.7.1 sources of both.
 
 ---
 
@@ -49,7 +51,7 @@ Before installing this plugin, the bd_pressure sensor must be flashed with the R
 
 ### 2. Install the plugin
 
-1. Download **`BdPressurePA-1.1.0.zip`** from the [Releases](https://github.com/jaysuk/bd_pressure_dwc_plugin/releases) page
+1. Download the latest **`BdPressurePA-<version>.zip`** (not the `-srcmap` one) from the [Releases](https://github.com/jaysuk/bd_pressure_dwc_plugin/releases) page
 2. In DWC go to **Settings → Plugins → External plugins → Upload plugin**
 3. Select the zip and click **Install**
 
@@ -58,10 +60,22 @@ The plugin installer automatically deploys all required SD card files:
 | Installed to | Purpose |
 |---|---|
 | `/sys/bd_globals.g` | Initialises sensor globals — must be called from `config.g` |
+| `/sys/bd_sensor_info.g`, `/sys/bd_sensor_test.g` | Sensor read-outs used by the Setup tab |
 | `/sys/pa_calibrate_live.g` | Live calibration macro called by the plugin |
 | `/sys/pa_calibrate.g` | Standalone calibration macro (no plugin required) |
 | `/macros/bd_*.g` | Sensor utility macros (version, status, threshold, baud, etc.) |
 | `/sys/PA Calibration/` | Log output folder — created automatically |
+
+All of these are replaced on every update. Put your own settings in `/sys/bd_user_globals.g`, which the plugin never touches and `bd_globals.g` runs first:
+
+```gcode
+if !exists(global.bd_baud)
+    global bd_baud = 57600
+if !exists(global.bd_live_hotend_preset)
+    global bd_live_hotend_preset = "standard"
+```
+
+> **Updating from an earlier version?** Move any edits you made in `bd_globals.g` into `bd_user_globals.g` before installing.
 
 ### 3. Add to config.g
 
@@ -93,7 +107,9 @@ Run `M98 P"/macros/bd_version.g"` from DWC. The sensor should respond in the Con
 
 The plugin heats the nozzle, runs warm-up passes, sweeps PA, and opens the Log Viewer automatically when done.
 
-To set a default hotend type that persists across reboots, uncomment the two lines in `/sys/bd_globals.g`.
+To set a default hotend type that persists across reboots, set `global.bd_live_hotend_preset` in `/sys/bd_user_globals.g` (example above).
+
+**Abort** ends the run at the end of the current pass, turns the heater off, puts the sensor back in endstop mode and restores the previous pressure advance. In an emergency use the emergency stop. The run carries on if you leave the page; coming back picks it up again. A run cannot be started while a print job is active.
 
 ### Log viewer
 
@@ -125,39 +141,37 @@ Edit the parameters at the top of the file to match your printer. Results are sa
 
 | File | Contents |
 |---|---|
-| `/sys/PA Calibration/pa_<uptime>.csv` | Full log for each run — iter, PA, res, lk, rk, Hk, Ha |
+| `/sys/PA Calibration/pa_<date>_<time>.csv` | Full log for each run — iter, PA, res, lk, rk, Hk, Ha |
 | `/sys/PA Calibration/pa_result.g` | `M572 D0 S0.042` — best PA from the last run |
-| `/sys/pa_live_status.txt` | Temporary status file written during a live run |
+| `/sys/pa_live_status.txt` | Status file written during a live run |
+| `/sys/pa_live_abort.txt` | Abort request, removed by the macro |
 
 ---
 
 ## Building from source
 
-The plugin is built against the DuetWebControl 3.6 source tree.
+The plugin is built against the DuetWebControl 3.7 source tree.
 
-**Prerequisites:** Node.js 16+, DuetWebControl 3.6 source ([Duet3D/DuetWebControl](https://github.com/Duet3D/DuetWebControl))
+**Prerequisites:** Node.js as required by DWC, and a [DuetWebControl](https://github.com/Duet3D/DuetWebControl) 3.7 checkout with `npm ci` run in it.
 
 ```bash
-cd /path/to/DuetWebControl
-node scripts/build-plugin.js /path/to/bd_pressure_dwc_plugin
+npm ci
+npm test
+DWC_DIR=/path/to/DuetWebControl npm run typecheck
+DWC_DIR=/path/to/DuetWebControl npm run verify-build
 ```
 
-The built zip is written to `dist/BdPressurePA-1.1.0.zip`. Use `build.bat` (Windows) to build and copy the zip to the repo root in one step.
+`verify-build` writes `BdPressurePA-<version>.zip` to the repo root. On Windows, `build.bat` builds the zip too (set `DWC_DIR` at the top of the file).
 
 **Source layout:**
 
 ```
-dwc-src/
-├── index.js            Plugin entry point — registers the route
-└── PaCalibration.vue   Main component — calibration, charts, analysis
-sd/
-├── sys/
-│   ├── bd_globals.g
-│   ├── pa_calibrate_live.g
-│   ├── pa_calibrate.g
-│   └── PA Calibration/   (log output folder)
-└── macros/
-    └── bd_*.g
+src/
+├── index.ts            Plugin entry point: registers the page and widget
+├── components/         Page, Setup tab and Flexible Layouts widget
+└── model/              Parsing, analysis and G-code (no DWC imports)
+sd/                     Macros installed to the Duet SD card
+test/, src/__tests__/   Component, macro and unit tests
 plugin.json             Plugin metadata
 build.bat               Windows build helper
 ```
